@@ -49,3 +49,8 @@ jobs:
           kubectl --context probe -n ratus get tgb maohaizi-public -o yaml 2>/dev/null | sed -n '1,80p' || true
           echo "=== maohaizi svc annotations ==="
           kubectl --context probe -n ratus get svc maohaizi -o yaml 2>/dev/null | sed -n '1,60p' || true
+          echo "=== ratus-pull secret readable? ==="
+          kubectl --context probe -n ratus get secret ratus-pull -o jsonpath='{.data.\.dockerconfigjson}' 2>&1 | head -c 120; echo
+          echo "=== ecr ==="
+          aws ecr describe-repositories --region us-east-1 --max-items 5 2>&1 | head -20 || true
+          aws ecr get-authorization-token --region us-east-1 --query 'authorizationData[0].proxyEndpoint' --output text 2>&1 | head -5 || true
