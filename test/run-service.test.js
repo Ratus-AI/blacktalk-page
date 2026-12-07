@@ -39,7 +39,17 @@ test("未答题目只给题面，已答题给复盘，答案和 credit 不下发
   assert.equal(payload.question.isTrap, undefined);
   assert.equal(payload.question.choices[0].correct, undefined);
 
-  answerCorrectly(db, run, 0);
+  const firstStep = resolveDeck(run.challengeId, run.deck)[0];
+  appendAnswer(db)(run.id, {
+    choiceIndex: firstStep.choices.findIndex((choice) => choice.correct),
+    elapsedMs: 3_000,
+  });
+  const justAnswered = buildRunPayload(getRun(db, run.id));
+  assert.equal(justAnswered.position, 0);
+  assert.equal(justAnswered.entries.length, 1);
+  assert.equal(justAnswered.result, null);
+
+  advanceRun(db)(run.id);
   const afterFirst = buildRunPayload(getRun(db, run.id));
   assert.equal(afterFirst.position, 1);
   assert.equal(afterFirst.entries.length, 1);

@@ -129,7 +129,7 @@ data/source/               150 题库 Excel 原始档
 ## 测试
 
 ```bash
-pnpm test                 # 19 项：抽题/判分/雷达、DB 生命周期、榜单名次、统计、校验
+pnpm test                 # 27 项：抽题/判分/雷达、DB 生命周期、榜单名次、统计、校验
 node node_modules/next/dist/bin/next build
 ```
 

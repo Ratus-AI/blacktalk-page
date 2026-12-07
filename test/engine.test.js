@@ -5,14 +5,27 @@ import {
   PASS_SCORE,
   ROUND_SIZE,
   evaluateRun,
+  ensureSkillCoverage,
   getChallenge,
   isValidDeck,
   normalizeName,
   pickDeck,
+  listChallenges,
   publicQuestion,
   radar,
   resolveDeck,
 } from "../lib/game/engine.js";
+import { formatDuration } from "../lib/game/text.js";
+
+test("难度列表带题库规模", () => {
+  const list = listChallenges();
+  assert.equal(list.length, 3);
+  for (const item of list) {
+    assert.equal(item.bankSize, 50);
+    assert.equal(item.legacyQuestions, undefined);
+  }
+  assert.equal(pickDeck("does-not-exist"), null);
+});
 
 test("三档难度与题库规模对齐", () => {
   assert.equal(CHALLENGES.length, 3);
@@ -98,6 +111,45 @@ test("每题 10 秒内反应满分，50 秒为 0", () => {
   const slow = radar(evaluateRun("friendly", deck, answersFor(50_000)).entries);
   assert.equal(fast.ratings.find((axis) => axis.id === "reaction").score, 100);
   assert.equal(slow.ratings.find((axis) => axis.id === "reaction").score, 0);
+});
+
+test("能力补位：缺轴时替换同陷阱属性的题", () => {
+  const selected = [
+    { id: "a", isTrap: false, skills: ["solve", "goal"] },
+    { id: "b", isTrap: false, skills: ["solve", "logic"] },
+    { id: "e", isTrap: false, skills: ["solve", "goal", "logic"] },
+  ];
+  const available = [
+    { id: "c", isTrap: false, skills: ["depth"] },
+    { id: "d", isTrap: true, skills: ["ownership"] },
+  ];
+  const result = ensureSkillCoverage(selected, available);
+  assert.equal(result.length, 3);
+  assert.ok(result.some((step) => step.id === "c"), "depth 应该补进来");
+  assert.equal(result.filter((step) => step.isTrap).length, 0, "不能混入不同陷阱属性的题");
+});
+
+test("能力补位：没有同属性候选时保持原样", () => {
+  const selected = [{ id: "a", isTrap: false, skills: ["solve"] }];
+  const available = [{ id: "b", isTrap: true, skills: ["depth"] }];
+  assert.deepEqual(ensureSkillCoverage(selected, available), selected);
+});
+
+test("四十轮抽题都覆盖五项能力轴", () => {
+  const skills = ["solve", "depth", "goal", "logic", "ownership"];
+  for (let round = 0; round < 40; round += 1) {
+    const steps = resolveDeck("hard", pickDeck("hard"));
+    for (const skill of skills) {
+      assert.ok(steps.some((step) => step.skills.includes(skill)), `第 ${round + 1} 轮缺少 ${skill}`);
+    }
+  }
+});
+
+test("时长格式化", () => {
+  assert.equal(formatDuration(0), "0:00.0");
+  assert.equal(formatDuration(61_234), "1:01.2");
+  assert.equal(formatDuration(-100), "0:00.0");
+  assert.equal(formatDuration("bad"), "0:00.0");
 });
 
 test("昵称归一", () => {

@@ -8,6 +8,7 @@ import {
   finishRun,
   getRun,
   leaderboard,
+  listClientRuns,
   listEvents,
   openDatabase,
   previousDeckIds,
@@ -122,6 +123,32 @@ test("统计：通过率、雷达均值与最常答错的题", () => {
   assert.ok(summary.axes.every((axis) => axis.avg >= 0));
 });
 
+test("按设备列出对局，空 clientId 返回空数组", () => {
+  const db = openDatabase(":memory:");
+  startRun(db, "friendly", { clientId: "device-a", name: "甲" });
+  startRun(db, "normal", { clientId: "device-a", name: "乙" });
+  startRun(db, "hard", { clientId: "device-b", name: "丙" });
+
+  assert.equal(listClientRuns(db, "device-a").length, 2);
+  assert.equal(listClientRuns(db, "device-a", 1).length, 1);
+  assert.deepEqual(listClientRuns(db, ""), []);
+  assert.deepEqual(new Set(listClientRuns(db, "device-a").map((run) => run.playerName)), new Set(["甲", "乙"]));
+});
+
+test("未结算对局不进榜单，rankOf 返回 null", () => {
+  const db = openDatabase(":memory:");
+  const playing = startRun(db, "friendly", { name: "进行中" });
+  assert.equal(rankOf(db, playing), null);
+  assert.equal(leaderboard(db, { challengeId: "friendly" }).length, 0);
+
+  const done = startRun(db, "friendly", { name: "已结算" });
+  answerAll(db, done);
+  const finished = finishRun(db)(done.id).run;
+  assert.equal(leaderboard(db, { limit: 10 }).length, 1);
+  assert.equal(leaderboard(db, { limit: 10 })[0].playerName, "已结算");
+  assert.equal(rankOf(db, finished), 1);
+});
+
 test("同设备上一轮的题会记录在主档里", () => {
   const db = openDatabase(":memory:");
   const deck = pickDeck("normal");
@@ -130,6 +157,16 @@ test("同设备上一轮的题会记录在主档里", () => {
   assert.equal(ids.length, ROUND_SIZE);
   assert.deepEqual(new Set(ids), new Set(deck.map((item) => item.id)));
   assert.deepEqual(previousDeckIds(db, "client-b", "normal"), []);
+});
+
+test("损坏的 JSON 字段回落到空值，不炸列表", () => {
+  const db = openDatabase(":memory:");
+  const run = startRun(db, "friendly");
+  db.prepare("UPDATE runs SET deck = '{not-json', answers = 'not-json' WHERE id = ?").run(run.id);
+  const broken = getRun(db, run.id);
+  assert.deepEqual(broken.deck, []);
+  assert.deepEqual(broken.answers, []);
+  assert.equal(broken.ratings, null);
 });
 
 test("埋点写入与按 kind 查询", () => {

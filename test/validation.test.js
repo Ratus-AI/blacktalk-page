@@ -47,6 +47,12 @@ test("埋点校验：非法 kind 整批拒收", () => {
     events: [{ kind: "answer", payload: { text: "x".repeat(2_100) } }],
   });
   assert.equal(tooBig.ok, false);
+
+  assert.equal(validateEvents({ events: [{ kind: "answer", clientId: "bad id" }] }).ok, false);
+  assert.equal(validateEvents({ events: [{ kind: "answer", challengeId: "nope" }] }).ok, false);
+  const nonObjectPayload = validateEvents({ events: [{ kind: "answer", payload: "text" }] });
+  assert.equal(nonObjectPayload.ok, true);
+  assert.deepEqual(nonObjectPayload.value[0].payload, {});
 });
 
 test("榜单查询校验", () => {
