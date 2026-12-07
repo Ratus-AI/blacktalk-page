@@ -38,3 +38,14 @@ jobs:
           aws elbv2 describe-load-balancers --region us-east-1 || true
           echo "=== aws target groups ==="
           aws elbv2 describe-target-groups --region us-east-1 || true
+          echo "=== ingressclass ==="
+          kubectl --context probe get ingressclass || true
+          echo "=== ingress ratus ==="
+          kubectl --context probe -n ratus get ingress || true
+          echo "=== alb controller ==="
+          kubectl --context probe -n kube-system get deploy 2>/dev/null | grep -i "load-balancer\|alb" || true
+          kubectl --context probe -n kube-system get pods 2>/dev/null | grep -i "load-balancer\|alb" || true
+          echo "=== maohaizi tgb detail ==="
+          kubectl --context probe -n ratus get tgb maohaizi-public -o yaml 2>/dev/null | sed -n '1,80p' || true
+          echo "=== maohaizi svc annotations ==="
+          kubectl --context probe -n ratus get svc maohaizi -o yaml 2>/dev/null | sed -n '1,60p' || true
