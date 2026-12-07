@@ -1,0 +1,147 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  addEvents,
+  appendAnswer,
+  advanceRun,
+  createRun,
+  finishRun,
+  getRun,
+  leaderboard,
+  listEvents,
+  openDatabase,
+  previousDeckIds,
+  rankOf,
+  stats,
+} from "../lib/db.js";
+import { ROUND_SIZE, getChallenge, pickDeck, resolveDeck } from "../lib/game/engine.js";
+
+function startRun(db, challengeId, { clientId = "", name = "Lucy", deck = null } = {}) {
+  return createRun(db, {
+    clientId,
+    playerName: name,
+    challengeId,
+    deck: deck ?? pickDeck(challengeId),
+  });
+}
+
+function answerAll(db, run, { wrong = false, elapsedMs = 1_000 } = {}) {
+  const steps = resolveDeck(run.challengeId, run.deck);
+  for (let index = 0; index < ROUND_SIZE; index += 1) {
+    const correctIndex = steps[index].choices.findIndex((choice) => choice.correct);
+    const choiceIndex = wrong ? (correctIndex + 1) % 3 : correctIndex;
+    const appended = appendAnswer(db)(run.id, { choiceIndex, elapsedMs });
+    assert.equal(appended.ok, true, `第 ${index + 1} 题应能作答`);
+    const advanced = advanceRun(db)(run.id);
+    assert.equal(advanced.ok, true, `第 ${index + 1} 题应能翻页`);
+  }
+}
+
+test("对局生命周期：作答 → 翻页 → 结算", () => {
+  const db = openDatabase(":memory:");
+  const run = startRun(db, "normal");
+  assert.equal(run.position, 0);
+  assert.equal(run.status, "playing");
+
+  const early = advanceRun(db)(run.id);
+  assert.equal(early.ok, false, "没作答不能翻页");
+  assert.equal(early.error, "not_answered");
+
+  assert.equal(run.status, "playing");
+
+  const first = appendAnswer(db)(run.id, { choiceIndex: 0, elapsedMs: 900 });
+  assert.equal(first.ok, true);
+  const again = appendAnswer(db)(run.id, { choiceIndex: 1, elapsedMs: 900 });
+  assert.equal(again.ok, false, "同一题不能答两次");
+  assert.equal(again.error, "already_answered");
+
+  const advanced = advanceRun(db)(run.id);
+  assert.equal(advanced.ok, true);
+  assert.equal(getRun(db, run.id).position, 1);
+
+  const runner = startRun(db, "normal");
+  assert.equal(finishRun(db)(runner.id).error, "incomplete");
+  answerAll(db, runner);
+  const finished = finishRun(db)(runner.id);
+  assert.equal(finished.ok, true);
+  const result = finished.run;
+  assert.equal(result.status, "finished");
+  assert.equal(result.correct, ROUND_SIZE);
+  assert.equal(result.passed, true);
+  assert.equal(result.trapsCorrect, getChallenge("normal").trapCount);
+  assert.ok(result.finishedAt);
+  assert.equal(result.ratings.ratings.length, 6);
+
+  const idempotent = finishRun(db)(runner.id);
+  assert.equal(idempotent.ok, true);
+  assert.equal(idempotent.run.correct, ROUND_SIZE);
+  assert.equal(rankOf(db, result), 1);
+});
+
+test("榜单排序与名次：同分看用时", () => {
+  const db = openDatabase(":memory:");
+  const slow = startRun(db, "friendly", { name: "慢同学" });
+  answerAll(db, slow, { elapsedMs: 8_000 });
+  const slowDone = finishRun(db)(slow.id).run;
+
+  const fast = startRun(db, "friendly", { name: "快同学" });
+  answerAll(db, fast, { elapsedMs: 2_000 });
+  const fastDone = finishRun(db)(fast.id).run;
+
+  assert.equal(rankOf(db, fastDone), 1);
+  assert.equal(rankOf(db, slowDone), 2);
+
+  const board = leaderboard(db, { challengeId: "friendly", limit: 10 });
+  assert.deepEqual(board.map((run) => run.playerName), ["快同学", "慢同学"]);
+  assert.equal(board[0].elapsedMs, 20_000);
+
+  const filtered = leaderboard(db, { challengeId: "hard" });
+  assert.equal(filtered.length, 0);
+});
+
+test("统计：通过率、雷达均值与最常答错的题", () => {
+  const db = openDatabase(":memory:");
+  const sharedDeck = pickDeck("hard");
+  for (let index = 0; index < 3; index += 1) {
+    const run = startRun(db, "hard", { name: `考生${index}`, deck: sharedDeck });
+    answerAll(db, run, { wrong: true, elapsedMs: 12_000 });
+    finishRun(db)(run.id);
+  }
+
+  const summary = stats(db);
+  assert.equal(summary.started, 3);
+  assert.equal(summary.finished, 3);
+  assert.equal(summary.passed, 0);
+  assert.equal(summary.passRate, 0);
+  assert.equal(summary.avgCorrect, 0);
+  assert.equal(summary.byChallenge[0].challengeId, "hard");
+  assert.ok(summary.hardest.length > 0);
+  assert.equal(summary.hardest[0].attempts, 3);
+  assert.equal(summary.hardest[0].accuracy, 0);
+  assert.equal(summary.axes.length, 6);
+  assert.ok(summary.axes.every((axis) => axis.avg >= 0));
+});
+
+test("同设备上一轮的题会记录在主档里", () => {
+  const db = openDatabase(":memory:");
+  const deck = pickDeck("normal");
+  startRun(db, "normal", { clientId: "client-a", deck });
+  const ids = previousDeckIds(db, "client-a", "normal");
+  assert.equal(ids.length, ROUND_SIZE);
+  assert.deepEqual(new Set(ids), new Set(deck.map((item) => item.id)));
+  assert.deepEqual(previousDeckIds(db, "client-b", "normal"), []);
+});
+
+test("埋点写入与按 kind 查询", () => {
+  const db = openDatabase(":memory:");
+  const inserted = addEvents(db, [
+    { kind: "run_start", clientId: "c1", challengeId: "normal", payload: { a: 1 } },
+    { kind: "run_finish", clientId: "c1", challengeId: "normal" },
+  ]);
+  assert.equal(inserted, 2);
+  assert.equal(listEvents(db).length, 2);
+  const only = listEvents(db, { kind: "run_finish" });
+  assert.equal(only.length, 1);
+  assert.equal(only[0].payload.constructor, Object);
+  assert.equal(getRun(db, "missing"), undefined);
+});

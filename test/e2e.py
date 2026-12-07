@@ -1,0 +1,111 @@
+"""黑话挑战端到端冒烟：真点完一轮、生成分享图、看榜单与手机版。
+
+先启动服务（另开终端）：
+    pnpm build && PORT=4000 pnpm start
+再跑：
+    BASE_URL=http://127.0.0.1:4000 pnpm test:e2e
+依赖：pip install playwright；本机 Chrome 用 channel="chrome"，
+没有 Chrome 时回落 Playwright 自带 Chromium。
+"""
+import os
+import sys
+
+from playwright.sync_api import sync_playwright
+
+BASE = os.environ.get("BASE_URL", "http://127.0.0.1:4000").rstrip("/")
+CHANNEL = os.environ.get("PW_CHANNEL", "chrome")
+fails = []
+
+
+def check(name, condition, extra=""):
+    print(("  ✅ " if condition else "  ❌ ") + name + (f"   {extra}" if extra else ""))
+    if not condition:
+        fails.append(name)
+
+
+def launch(browser_type):
+    try:
+        return browser_type.launch(channel=CHANNEL)
+    except Exception:
+        return browser_type.launch()
+
+
+with sync_playwright() as p:
+    browser = launch(p.chromium)
+    ctx = browser.new_context(viewport={"width": 1280, "height": 900})
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda err: errors.append(str(err)[:160]))
+
+    print("\n【1】首页 → 难度 → 对局")
+    page.goto(f"{BASE}/", wait_until="networkidle")
+    check("首页标题", "互联网牛马" in page.inner_text("#start-title"))
+    page.fill("#player-name", "端到端测试")
+    page.click('[data-action="bosses"]')
+    page.wait_for_selector(".challenge-card.friendly")
+    check("三档难度都在", page.locator(".challenge-card").count() == 3)
+    page.click(".challenge-card.friendly")
+    page.wait_for_selector("#mission-title")
+    check("题面有老板发言", len(page.inner_text(".message p")) > 10)
+    check("拦截了正确答案泄露", page.locator(".choice-button .choice-result").count() == 0)
+
+    print("\n【2】答题 → 反馈 → 刷新续玩")
+    page.click(".choice-button")
+    page.wait_for_selector("#feedback-title")
+    check("反馈出现", "答对" in page.inner_text("#feedback-title") or "答错" in page.inner_text("#feedback-title"))
+    page.reload(wait_until="networkidle")
+    page.wait_for_selector(".resume-link")
+    check("刷新后有继续入口", "继续上次" in page.inner_text(".resume-link"))
+    page.click(".resume-link")
+    page.wait_for_selector("#feedback-title")
+    check("续玩停在复盘态", "第 1 / 10 题" in page.inner_text(".mission-tag"))
+
+    print("\n【3】答完十题 → 结算")
+    for _ in range(9):
+        page.click(".next-button")
+        page.wait_for_selector(".choice-button:not([disabled])")
+        page.click(".choice-button")
+        page.wait_for_selector("#feedback-title")
+    page.click(".next-button")
+    page.wait_for_selector("#ending-title")
+    check("结果页出现", "转正" in page.inner_text("#ending-title"))
+    page.click(".recap summary")
+    check("复盘展开 10 条", page.locator(".recap-item").count() == 10)
+    check("雷达图六轴", page.locator(".radar-axis").count() == 6)
+
+    print("\n【4】生成分享图")
+    page.click('[data-action="poster"]')
+    page.wait_for_selector("#share-dialog[open]")
+    page.wait_for_function("document.querySelector('#share-preview')?.naturalWidth > 500", timeout=8000)
+    size = page.eval_on_selector("#share-preview", "img => [img.naturalWidth, img.naturalHeight]")
+    check("海报 1080×1600", size == [1080, 1600], size)
+    page.click("#share-dialog form button")
+    page.wait_for_selector("#share-dialog", state="hidden")
+
+    print("\n【5】排行榜与数据页")
+    page.click('footer a[href="/leaderboard"]')
+    page.wait_for_selector(".board-list")
+    check("榜单有记录", page.locator(".board-row").count() >= 1)
+    page.click('footer a[href="/stats"]')
+    page.wait_for_selector(".stats-block")
+    check("数据页有六项能力", page.locator(".axis-row").count() == 6)
+
+    print("\n【6】手机版")
+    mobile = ctx.new_page()
+    mobile.set_viewport_size({"width": 390, "height": 844})
+    mobile.goto(f"{BASE}/mobile", wait_until="networkidle")
+    check("手机版标记", mobile.eval_on_selector(".game-root", "el => el.dataset.edition") == "mobile")
+    mobile.click('[data-action="bosses"]')
+    mobile.click(".challenge-card.hard")
+    mobile.wait_for_selector("#mission-title")
+    check("手机版进度条吸顶", mobile.eval_on_selector(".rail", "el => getComputedStyle(el).position") == "sticky")
+    mobile.click(".choice-button")
+    mobile.wait_for_selector("#feedback-title")
+    check("手机版下一题浮底", mobile.eval_on_selector(".mission-bottom", "el => getComputedStyle(el).position") == "fixed")
+
+    check("无前端异常", not errors, "; ".join(errors[:3]))
+    ctx.close()
+    browser.close()
+
+print("\n" + ("全部通过" if not fails else f"{len(fails)} 项失败：" + "、".join(fails)))
+sys.exit(0 if not fails else 1)

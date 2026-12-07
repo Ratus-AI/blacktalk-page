@@ -1,0 +1,11 @@
+#!/bin/sh
+# 提交前跑单测（不跑 E2E，太慢）。安装：git config core.hooksPath .githooks
+set -e
+echo "→ 提交前跑单测…"
+if ! npm test --silent >/tmp/precommit-test.log 2>&1; then
+  echo "✗ 单测未通过，提交中止。日志：/tmp/precommit-test.log"
+  tail -20 /tmp/precommit-test.log
+  exit 1
+fi
+grep -E "^# (tests|pass|fail)" /tmp/precommit-test.log || true
+echo "✓ 单测通过"

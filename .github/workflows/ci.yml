@@ -1,0 +1,125 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  unit:
+    name: 单测（含 API 层）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # 本仓库只有 pnpm-lock.yaml，缓存必须用 pnpm，否则 setup-node 找不到 package-lock.json。
+      # 版本唯一来源是 package.json 的 packageManager，action-setup@v4 会自动读。
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 单测 + 覆盖率
+        run: |
+          npm test
+          node --test --experimental-test-coverage test/*.test.js | sed -n '/start of coverage/,/end of coverage/p'
+
+      - name: 构建
+        run: node node_modules/next/dist/bin/next build
+
+      - name: 构建（部署子路径，验证 basePath 不炸）
+        run: node node_modules/next/dist/bin/next build
+        env:
+          NEXT_PUBLIC_BASE_PATH: /channel/blacktalk
+
+  docker:
+    name: 镜像构建与冒烟
+    runs-on: ubuntu-latest
+    needs: unit
+    steps:
+      - uses: actions/checkout@v4
+
+      # 部署产物就是镜像。单测/构建跑在宿主机上，发现不了 Dockerfile 的问题
+      # （比如 deps 阶段漏 COPY pnpm-workspace.yaml）。这里按线上子路径真构建、
+      # 真起容器、真写一局、跑一次备份脚本。
+      - name: 构建镜像（带部署子路径）
+        run: docker build -t blacktalk:ci --build-arg NEXT_PUBLIC_BASE_PATH=/channel/blacktalk .
+
+      - name: 起容器验证健康检查与真实写入
+        run: |
+          BASE=http://127.0.0.1:4000/channel/blacktalk
+          docker run -d --name bt -p 4000:3000 -v bt-data:/data blacktalk:ci
+          for i in $(seq 1 60); do
+            curl -sf $BASE/api/health && break
+            sleep 1
+          done
+          curl -sf $BASE/api/health
+          echo "--- 开一局，确认题面下发且不泄露答案 ---"
+          resp=$(curl -sf -X POST $BASE/api/runs \
+            -H 'content-type: application/json' \
+            -d '{"challengeId":"friendly","playerName":"CI","clientId":"CI"}')
+          echo "$resp" | jq -e '.ok == true and (.run.question.title | length > 0) and (.run.question.choices | length == 3)'
+          echo "$resp" | jq -e '.run.question.choices[0].correct == null and .run.question.isTrap == null'
+          curl -sf $BASE/ >/dev/null
+          docker exec bt test -f /data/blacktalk.sqlite
+          # 备份脚本是部署面的一部分，sqlite3 CLI 缺了会直接失败
+          docker exec bt bash scripts/backup-db.sh /tmp/backups
+          docker exec bt sh -c 'ls /tmp/backups/*.sqlite'
+
+      - name: 失败时打印容器日志
+        if: failure()
+        run: docker logs bt || true
+
+  e2e:
+    name: 端到端（含后端与统计）
+    runs-on: ubuntu-latest
+    needs: unit
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 安装 Playwright（CI 用自带 chromium）
+        run: |
+          pip install playwright
+          playwright install --with-deps chromium
+
+      - name: 构建并起服务
+        env:
+          DATA_DIR: ${{ runner.temp }}/blacktalk-data
+        run: |
+          node node_modules/next/dist/bin/next build
+          node node_modules/next/dist/bin/next start -p 4000 &
+          for i in $(seq 1 60); do
+            curl -sf http://127.0.0.1:4000/api/health >/dev/null && { echo "服务就绪"; break; }
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:4000/api/health >/dev/null
+          echo "--- 一次真实写入，确认 SQLite 可写 ---"
+          curl -sf -X POST http://127.0.0.1:4000/api/runs \
+            -H 'content-type: application/json' \
+            -d '{"challengeId":"friendly","playerName":"CI","clientId":"CI"}' >/dev/null
+
+      - name: E2E
+        env:
+          BASE_URL: http://127.0.0.1:4000
+          PW_CHANNEL: ""
+        run: python3 test/e2e.py

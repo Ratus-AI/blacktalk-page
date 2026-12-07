@@ -1,0 +1,124 @@
+name: Dev checks and deployment
+
+on:
+  pull_request:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DEV_BASE_PATH: /channel/blacktalk
+  DEV_ORIGIN: https://app.ratus.ai
+
+concurrency:
+  group: blacktalk-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    name: 检查（单测 + 子路径构建）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: npm test
+      - name: 构建（按线上子路径）
+        run: node node_modules/next/dist/bin/next build
+        env:
+          NEXT_PUBLIC_BASE_PATH: ${{ env.DEV_BASE_PATH }}
+
+  deploy:
+    name: 发布到 dev
+    # 只有手动触发且分支是 dev 才发布；PR 和 push 只跑检查。
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev'
+    needs: checks
+    runs-on: ubuntu-latest
+    environment: dev
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      IMAGE: harbor.office.us.ratus.ai/ratus/blacktalk:${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::311288365115:role/dev-github-deployer
+          aws-region: us-east-1
+      - name: 检查 dev 前置资源
+        env:
+          NEXT_PUBLIC_BASE_PATH: ${{ env.DEV_BASE_PATH }}
+        run: |
+          set -euo pipefail
+          aws eks update-kubeconfig --name dev-eks --region us-east-1 --alias blacktalk-dev
+          kubectl --context blacktalk-dev -n ratus get secret ratus-pull -o name
+          kubectl --context blacktalk-dev get namespace ratus -o json \
+            | jq -e '.metadata.labels["eks.amazonaws.com/pod-readiness-gate-inject"] == "enabled"'
+          kubectl --context blacktalk-dev get storageclass blacktalk-ebs-retain -o json \
+            | jq -e '.provisioner == "ebs.csi.eks.amazonaws.com" and .reclaimPolicy == "Retain"
+                and .volumeBindingMode == "WaitForFirstConsumer"
+                and .parameters.type == "gp3" and .parameters.encrypted == "true"'
+          kubectl --context blacktalk-dev -n ratus get service blacktalk -o json \
+            | jq -e '.spec.selector == {app: "blacktalk"}
+                and any(.spec.ports[]; .port == 80 and .targetPort == 8080 and .protocol == "TCP")'
+          kubectl --context blacktalk-dev -n ratus get targetgroupbinding.eks.amazonaws.com blacktalk-public -o json \
+            | jq -e '.spec.serviceRef == {name: "blacktalk", port: 80} and .spec.targetType == "ip"'
+          manifest="$RUNNER_TEMP/blacktalk.yaml"
+          python3 scripts/render-deployment.py > "$manifest"
+          kubectl --context blacktalk-dev apply --dry-run=server -f deploy/k8s/service.yaml -f "$manifest"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: harbor.office.us.ratus.ai
+          username: ${{ secrets.HARBOR_USER }}
+          password: ${{ secrets.HARBOR_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          platforms: linux/amd64
+          tags: ${{ env.IMAGE }}
+          build-args: |
+            NEXT_PUBLIC_BASE_PATH=${{ env.DEV_BASE_PATH }}
+      - name: 发布并验证 ALB 就绪
+        run: |
+          set -euo pipefail
+          kubectl --context blacktalk-dev apply -f deploy/k8s/service.yaml -f "$RUNNER_TEMP/blacktalk.yaml"
+          kubectl --context blacktalk-dev -n ratus rollout status deploy/blacktalk --timeout=8m
+          kubectl --context blacktalk-dev -n ratus get pods -l app=blacktalk -o json \
+            | jq -e --arg image "$IMAGE" '
+                [.items[] | select(.metadata.deletionTimestamp == null)
+                  | select(any(.spec.containers[]; .name == "app" and .image == $image))]
+                | length > 0 and all(.[]; . as $pod
+                    | [.spec.readinessGates[]?.conditionType | select(startswith("target-health."))] as $gates
+                    | ($gates | length) > 0 and all($gates[]; . as $gate
+                        | any($pod.status.conditions[]?; .type == $gate and .status == "True")))'
+          kubectl --context blacktalk-dev -n ratus exec deploy/blacktalk -c app -- node -e "
+          fetch('http://127.0.0.1:3000'+(process.env.NEXT_PUBLIC_BASE_PATH||'')+'/api/health')
+            .then(async r => {
+              const health = await r.json();
+              if (!r.ok || !health.ok || health.database !== '/data/blacktalk.sqlite') process.exit(1);
+              console.log('SQLite health ok');
+            })
+            .catch(() => process.exit(1))
+          "
+      - name: 验证公网入口
+        run: |
+          set -euo pipefail
+          url="$DEV_ORIGIN$DEV_BASE_PATH"
+          page=$(curl --fail --silent --show-error --location --max-time 15 --retry 4 "$url")
+          if [[ $page != *"$DEV_BASE_PATH/_next/static/"* ]]; then
+            echo "首页缺少带部署前缀的静态资源链接（$url）" >&2
+            exit 1
+          fi
+          # 公网健康接口允许 200（本应用没有额外的网关拦截规则），但内容必须是 ok。
+          health=$(curl --fail --silent --show-error --location --max-time 15 --retry 4 "$url/api/health")
+          echo "$health" | jq -e '.ok == true and .database.path == "/data/blacktalk.sqlite"'

@@ -1,0 +1,26 @@
+# 按实际域名 / ingress class / TLS Secret 修改后再 apply。
+# dev 使用共享 ALB + TargetGroupBinding，不 apply 这个示例。
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: blacktalk
+  namespace: ratus
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "60"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "60"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: ["blacktalk.example.com"]
+      secretName: blacktalk-tls
+  rules:
+    - host: blacktalk.example.com
+      http:
+        paths:
+          - path: /channel/blacktalk
+            pathType: Prefix
+            backend:
+              service:
+                name: blacktalk
+                port:
+                  number: 80

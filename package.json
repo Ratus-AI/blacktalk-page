@@ -1,0 +1,28 @@
+{
+  "name": "blacktalk-challenge",
+  "version": "1.0.0",
+  "private": true,
+  "description": "互联网牛马黑话大挑战 · Next.js + SQLite 复刻版",
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "test": "node --test test/*.test.js",
+    "test:watch": "node --test --watch test/*.test.js",
+    "content:extract": "node scripts/extract-content.mjs",
+    "db:init": "node scripts/db-init.mjs",
+    "db:backup": "bash scripts/backup-db.sh",
+    "test:e2e": "python3 test/e2e.py"
+  },
+  "dependencies": {
+    "better-sqlite3": "^13.2.0",
+    "next": "15.5.29",
+    "react": "19.1.0",
+    "react-dom": "19.1.0"
+  },
+  "packageManager": "pnpm@11.7.0",
+  "engines": {
+    "node": ">=22"
+  }
+}

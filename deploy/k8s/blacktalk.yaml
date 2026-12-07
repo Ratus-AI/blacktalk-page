@@ -1,0 +1,196 @@
+# 黑话挑战 · dev 集群部署
+# 依赖前置（infra 仓库负责，见 DEPLOYMENT.md）：
+#   - StorageClass blacktalk-ebs-retain
+#   - TargetGroupBinding blacktalk-public
+#   - 命名空间 ratus 下的镜像拉取 Secret ratus-pull
+# 发布流程用 scripts/render-deployment.py 填入镜像 tag、basePath 和 nginx ConfigMap 后缀。
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: blacktalk-data
+  namespace: ratus
+spec:
+  storageClassName: blacktalk-ebs-retain
+  accessModes: ["ReadWriteOncePod"]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: blacktalk-config
+  namespace: ratus
+data:
+  NODE_ENV: "production"
+  PORT: "3000"
+  HOSTNAME: "0.0.0.0"
+  DATA_DIR: "/data"
+  DATABASE_PATH: "/data/blacktalk.sqlite"
+  # 必须与镜像构建参数 NEXT_PUBLIC_BASE_PATH 一致，否则 next start 路由前缀对不上
+  NEXT_PUBLIC_BASE_PATH: "__APP_BASE_PATH__"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: blacktalk-nginx__NGINX_CONFIG_SUFFIX__
+  namespace: ratus
+data:
+  nginx.conf: |
+    worker_processes 1;
+    pid /tmp/nginx.pid;
+    error_log /dev/stderr warn;
+
+    events { worker_connections 1024; }
+
+    http {
+      access_log /dev/stdout;
+      client_body_temp_path /tmp/client_body;
+      proxy_temp_path /tmp/proxy;
+      fastcgi_temp_path /tmp/fastcgi;
+      uwsgi_temp_path /tmp/uwsgi;
+      scgi_temp_path /tmp/scgi;
+      sendfile on;
+      keepalive_timeout 65;
+      server_tokens off;
+
+      map $http_x_forwarded_proto $forwarded_proto {
+        default $scheme;
+        https https;
+      }
+
+      server {
+        listen 8080;
+        server_name _;
+        add_header X-Robots-Tag "noindex, nofollow" always;
+
+        # ALB 直接检查这里；对应应用的真实健康接口带 basePath。
+        location = /api/health {
+          proxy_pass http://127.0.0.1:3000__APP_BASE_PATH__/api/health;
+          proxy_connect_timeout 3s;
+          proxy_read_timeout 5s;
+          access_log off;
+        }
+
+        location ^~ __APP_BASE_PATH__/_next/static/ {
+          proxy_pass http://127.0.0.1:3000;
+          proxy_http_version 1.1;
+          proxy_set_header Host $host;
+          proxy_hide_header Cache-Control;
+          add_header Cache-Control "public, max-age=31536000, immutable" always;
+          add_header X-Robots-Tag "noindex, nofollow" always;
+        }
+
+        location / {
+          proxy_pass http://127.0.0.1:3000;
+          proxy_http_version 1.1;
+          proxy_set_header Host $host;
+          proxy_set_header X-Real-IP $remote_addr;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto $forwarded_proto;
+          proxy_set_header Upgrade $http_upgrade;
+          proxy_set_header Connection "upgrade";
+          proxy_read_timeout 60s;
+          proxy_send_timeout 60s;
+          proxy_buffering off;
+          proxy_hide_header Cache-Control;
+          proxy_hide_header ETag;
+          add_header Cache-Control "no-store, no-cache, must-revalidate" always;
+          add_header Pragma "no-cache" always;
+          add_header X-Robots-Tag "noindex, nofollow" always;
+        }
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: blacktalk
+  namespace: ratus
+  labels:
+    app: blacktalk
+spec:
+  # SQLite 单文件库只能单副本；升级用 Recreate，避免两个 Pod 同时写 /data。
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: blacktalk
+  template:
+    metadata:
+      labels:
+        app: blacktalk
+    spec:
+      imagePullSecrets:
+        - name: ratus-pull
+      nodeSelector:
+        kubernetes.io/arch: amd64
+      securityContext:
+        fsGroup: 1000
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: app
+          image: harbor.office.us.ratus.ai/ratus/blacktalk:RELEASE_SHA
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3000
+              name: http
+          envFrom:
+            - configMapRef:
+                name: blacktalk-config
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          readinessProbe:
+            httpGet:
+              path: __APP_BASE_PATH__/api/health
+              port: 3000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          livenessProbe:
+            httpGet:
+              path: __APP_BASE_PATH__/api/health
+              port: 3000
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 4
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+        - name: gateway
+          image: nginx:1.28-alpine
+          ports:
+            - containerPort: 8080
+          volumeMounts:
+            - name: nginx-config
+              mountPath: /etc/nginx/nginx.conf
+              subPath: nginx.conf
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 300m
+              memory: 256Mi
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: blacktalk-data
+        - name: nginx-config
+          configMap:
+            name: blacktalk-nginx__NGINX_CONFIG_SUFFIX__

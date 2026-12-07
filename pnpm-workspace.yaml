@@ -1,0 +1,8 @@
+packages:
+  - "."
+
+# 原生依赖构建授权固化在这里，避免 pnpm approve-builds 写出半成品占位符。
+allowBuilds:
+  better-sqlite3: true
+  # Next 的图片优化可选依赖，本项目不用 next/image
+  sharp: false
