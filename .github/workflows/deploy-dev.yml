@@ -105,7 +105,7 @@ jobs:
           fetch('http://127.0.0.1:3000'+(process.env.NEXT_PUBLIC_BASE_PATH||'')+'/api/health')
             .then(async r => {
               const health = await r.json();
-              if (!r.ok || !health.ok || health.database !== '/data/blacktalk.sqlite') process.exit(1);
+              if (!r.ok || !health.ok || health.database?.path !== '/data/blacktalk.sqlite') process.exit(1);
               console.log('SQLite health ok');
             })
             .catch(() => process.exit(1))

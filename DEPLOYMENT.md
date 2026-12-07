@@ -9,15 +9,13 @@
 
 ## 首次准备（infra 侧）
 
-1. 在共享 ALB 上增加 `/channel/blacktalk` 路径和 IP target group。
-   参考已有的 `adhd-studio` / `maohaizi` 接入方式；ALB 直接探测 Pod 的 `8080 /api/health`。
-2. 创建加密 gp3 StorageClass `blacktalk-ebs-retain`，使用 `Retain` 和 `WaitForFirstConsumer`。
-   确认 `ratus` 命名空间有 `ratus-pull` 镜像拉取 Secret，并带
-   `eks.amazonaws.com/pod-readiness-gate-inject=enabled` 标签。
-3. 先 apply [Service](deploy/k8s/service.yaml)，再应用 Terraform 输出的
-   TargetGroupBinding `blacktalk-public`，指向 `blacktalk:80`，由 Service 转发到 Pod 的 8080 端口。
-4. 按 infra 手册配置 `HARBOR_USER` 和 `HARBOR_TOKEN`。工作流可读取仓库级或
-   `dev` Environment 的 Actions Secrets，并通过现有 `dev-github-deployer` 角色访问 EKS。
+按 [infra 首次发布手册](https://github.com/Ratus-AI/infra/blob/main/docs/runbooks/dev-blacktalk.md)
+应用共享 ALB 路由、`blacktalk-ebs-retain` StorageClass 和 readiness 标签。先应用
+[Service](deploy/k8s/service.yaml)，再把 Terraform 输出 `blacktalk_target_group_binding`
+应用到 `dev-eks`。绑定必须在首个 Pod 创建前就绪，EKS 才会注入 ALB readiness gate。
+
+Harbor 运维人员按手册配置 `HARBOR_USER` 和 `HARBOR_TOKEN`。工作流可读取仓库级或
+`dev` Environment 的 Actions Secrets，并通过现有 `dev-github-deployer` 角色访问 EKS。
 
 应用运行时使用 PVC 上的 SQLite。Harbor 凭据仅用于发布镜像和拉取镜像。
 
@@ -26,7 +24,6 @@
 代码合并到 `dev` 后，在 GitHub Actions 手动运行 **Dev checks and deployment**：
 
 1. 打开 [发布工作流](https://github.com/Ratus-AI/blacktalk-page/actions/workflows/deploy-dev.yml)
-   （把仓库路径换成实际仓库）。
 2. 点 **Run workflow**，选择 **dev** 分支。
 3. 工作流跑单测和子路径构建，然后通过 GitHub OIDC 连接 `dev-eks`，
    检查前置资源并对清单执行服务端 dry-run。前置检查通过后才推送镜像、
@@ -47,7 +44,7 @@ PR 和 push 到 `dev` 只跑检查，不发布。`.github/workflows/ci.yml` 另�
 ```bash
 kubectl --context ratus-dev-admin -n ratus rollout status deploy/blacktalk
 kubectl --context ratus-dev-admin -n ratus exec deploy/blacktalk -c app -- \
-  node -e "fetch('http://127.0.0.1:3000/channel/blacktalk/api/health').then(async r=>{const h=await r.json();console.log(h);if(!r.ok||!h.ok||h.database!=='/data/blacktalk.sqlite')process.exit(1)})"
+  node -e "fetch('http://127.0.0.1:3000/channel/blacktalk/api/health').then(async r=>{const h=await r.json();console.log(h);if(!r.ok||!h.ok||h.database?.path!=='/data/blacktalk.sqlite')process.exit(1)})"
 ```
 
 公网入口：
