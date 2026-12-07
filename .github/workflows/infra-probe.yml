@@ -1,0 +1,40 @@
+name: Infra probe (temporary)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    environment: dev
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::311288365115:role/dev-github-deployer
+          aws-region: us-east-1
+      - name: Probe
+        run: |
+          set -uo pipefail
+          aws eks update-kubeconfig --name dev-eks --region us-east-1 --alias probe
+          echo "=== auth can-i ==="
+          kubectl --context probe -n ratus auth can-i --list || true
+          echo "=== can create sc ==="
+          kubectl --context probe auth can-i create storageclass || true
+          echo "=== storageclasses ==="
+          kubectl --context probe get storageclass || true
+          echo "=== services ratus ==="
+          kubectl --context probe -n ratus get svc || true
+          echo "=== tgb ratus ==="
+          kubectl --context probe -n ratus get targetgroupbinding || true
+          echo "=== pvc ratus ==="
+          kubectl --context probe -n ratus get pvc || true
+          echo "=== deployments ratus ==="
+          kubectl --context probe -n ratus get deploy || true
+          echo "=== aws elbv2 ==="
+          aws elbv2 describe-load-balancers --region us-east-1 || true
+          echo "=== aws target groups ==="
+          aws elbv2 describe-target-groups --region us-east-1 || true
