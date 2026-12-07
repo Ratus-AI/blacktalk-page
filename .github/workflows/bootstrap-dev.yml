@@ -1,0 +1,74 @@
+name: Bootstrap blacktalk dev (临时)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  DEV_BASE_PATH: /channel/blacktalk
+
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    environment: dev
+    env:
+      IMAGE: harbor.office.us.ratus.ai/ratus/blacktalk:${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::311288365115:role/dev-github-deployer
+          aws-region: us-east-1
+      - name: 创建 StorageClass 与 Service
+        run: |
+          set -euo pipefail
+          aws eks update-kubeconfig --name dev-eks --region us-east-1 --alias blacktalk-dev
+          kubectl --context blacktalk-dev apply -f - <<'YAML'
+          apiVersion: storage.k8s.io/v1
+          kind: StorageClass
+          metadata:
+            name: blacktalk-ebs-retain
+          provisioner: ebs.csi.eks.amazonaws.com
+          parameters:
+            type: gp3
+            encrypted: "true"
+          reclaimPolicy: Retain
+          volumeBindingMode: WaitForFirstConsumer
+          allowVolumeExpansion: true
+          YAML
+          kubectl --context blacktalk-dev apply -f deploy/k8s/service.yaml
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: harbor.office.us.ratus.ai
+          username: ${{ secrets.HARBOR_USER }}
+          password: ${{ secrets.HARBOR_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          platforms: linux/amd64
+          tags: ${{ env.IMAGE }}
+          build-args: |
+            NEXT_PUBLIC_BASE_PATH=${{ env.DEV_BASE_PATH }}
+      - name: 应用 Deployment 并验证
+        run: |
+          set -euo pipefail
+          aws eks update-kubeconfig --name dev-eks --region us-east-1 --alias blacktalk-dev
+          manifest="$RUNNER_TEMP/blacktalk.yaml"
+          IMAGE="$IMAGE" NEXT_PUBLIC_BASE_PATH="$DEV_BASE_PATH" python3 scripts/render-deployment.py > "$manifest"
+          kubectl --context blacktalk-dev -n ratus apply -f "$manifest"
+          kubectl --context blacktalk-dev -n ratus rollout status deploy/blacktalk --timeout=8m
+          kubectl --context blacktalk-dev -n ratus get pods -l app=blacktalk -o wide
+          kubectl --context blacktalk-dev -n ratus exec deploy/blacktalk -c app -- node -e "
+          fetch('http://127.0.0.1:3000/channel/blacktalk/api/health')
+            .then(async r => {
+              const h = await r.json();
+              console.log(JSON.stringify(h));
+              if (!r.ok || !h.ok) process.exit(1);
+            })
+            .catch(() => process.exit(1))
+          "
