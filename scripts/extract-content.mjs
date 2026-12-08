@@ -50,7 +50,9 @@ const cleanBanks = Object.fromEntries(
       choices: choices.map(({ label, correct, why, credit }) => ({
         label,
         correct: Boolean(correct),
-        why,
+        // 正确项的复盘与原站「指令拆解」同文，Excel 里写成「正确。+拆解」。
+        // 这里补成同一段文本，保证题库与 Excel 逐字段一致（界面答对时仍只显示拆解）。
+        why: correct ? breakdown : why,
         credit,
       })),
     })),
