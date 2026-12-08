@@ -32,7 +32,10 @@ def launch(browser_type):
 
 with sync_playwright() as p:
     browser = launch(p.chromium)
-    ctx = browser.new_context(viewport={"width": 1280, "height": 900})
+    ctx = browser.new_context(
+        viewport={"width": 1280, "height": 900},
+        permissions=["clipboard-read", "clipboard-write"],
+    )
     page = ctx.new_page()
     errors = []
     page.on("pageerror", lambda err: errors.append(str(err)[:160]))
@@ -89,6 +92,8 @@ with sync_playwright() as p:
     page.wait_for_timeout(400)
     link_status = page.inner_text("#copy-status").strip()
     check("分享链接有复制反馈", link_status != "", link_status)
+    clip = page.evaluate("navigator.clipboard.readText()")
+    check("剪贴板含分享页链接", "/share/" in clip, clip[:60])
 
     print("\n【4】生成分享图")
     page.click('[data-action="poster"]')
@@ -96,6 +101,10 @@ with sync_playwright() as p:
     page.wait_for_function("document.querySelector('#share-preview')?.naturalWidth > 500", timeout=8000)
     size = page.eval_on_selector("#share-preview", "img => [img.naturalWidth, img.naturalHeight]")
     check("长图海报 1080×1600", size == [1080, 1600], size)
+    poster_status = page.inner_text("#share-status").strip()
+    check("生成图片时已复制文案", "已复制" in poster_status, poster_status)
+    poster_clip = page.evaluate("navigator.clipboard.readText()")
+    check("文案含描述与链接", "/share/" in poster_clip and "答对" in poster_clip, poster_clip[:60])
     page.click('.share-tab:has-text("成绩卡片")')
     page.wait_for_function(
         "document.querySelector('#share-preview')?.naturalWidth === 1080", timeout=5000

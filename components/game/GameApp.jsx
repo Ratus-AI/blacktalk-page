@@ -25,6 +25,19 @@ import SiteHeader from "./SiteHeader";
 const letters = ["A", "B", "C"];
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || "";
 
+function sharePayload(run) {
+  const url = `${window.location.origin}${BASE_PATH}/share/${run.id}`;
+  const result = run.result;
+  const state = result.passed ? "转正通过" : "继续挑战";
+  return {
+    url,
+    text:
+      `${run.playerName} 在「互联网牛马黑话大挑战」${run.challenge.difficulty}难度答对 ` +
+      `${result.correct}/${result.total}，${state}。\n` +
+      `扫码或点链接看我的成绩与六项能力雷达图：\n${url}`,
+  };
+}
+
 async function copyText(text) {
   try {
     await navigator.clipboard.writeText(text);
@@ -259,7 +272,9 @@ export default function GameApp({ edition = "desktop" }) {
     setPosterBusy(true);
     setShareStatus("正在生成分享图");
     try {
-      const { createPoster, createScoreCard } = await import("@/lib/poster");
+      const share = sharePayload(run);
+      const { createPoster, createScoreCard, createShareQr } = await import("@/lib/poster");
+      const qr = await createShareQr(share.url);
       const base = {
         title: TITLE,
         name: run.playerName,
@@ -270,12 +285,14 @@ export default function GameApp({ edition = "desktop" }) {
         ratings: run.result.ratings,
       };
       const [longBlob, cardBlob] = await Promise.all([
-        createPoster(base),
+        createPoster({ ...base, shareUrl: share.url, qr }),
         createScoreCard({
           ...base,
           entries: run.entries,
           elapsedMs: run.result.elapsedMs,
           rank: run.result.rank,
+          shareUrl: share.url,
+          qr,
         }),
       ]);
       const makeVariant = (id, label, blob, filename) => {
@@ -295,9 +312,16 @@ export default function GameApp({ edition = "desktop" }) {
         ].map((variant) => [variant.id, variant])
       );
       setPoster({ variants, active: "long" });
-      setShareStatus("可保存图片，或长按图片发送给朋友");
+      const copied = await copyText(share.text);
+      setShareStatus(
+        copied ? "分享图已生成，文案和链接已复制，可一起粘贴" : "分享图已生成，可保存图片"
+      );
       setShareOpen(true);
-      track("share_open", run.challengeId, { correct: run.result.correct, styles: 2 });
+      track("share_open", run.challengeId, {
+        correct: run.result.correct,
+        styles: 2,
+        copied,
+      });
     } catch {
       setShareStatus("图片生成失败，请再试一次");
     } finally {
@@ -307,14 +331,13 @@ export default function GameApp({ edition = "desktop" }) {
 
   const shareLink = useCallback(async () => {
     if (!run?.result) return;
-    const url = `${window.location.origin}${BASE_PATH}/share/${run.id}`;
-    const text = `${run.playerName} 的挑战成绩：${run.result.correct} / ${run.result.total}`;
+    const share = sharePayload(run);
     // 先落剪贴板，保证桌面浏览器一定有反馈；移动端再尝试系统分享面板
-    const copied = await copyText(url);
-    setShareStatus(copied ? "分享链接已复制" : url);
+    const copied = await copyText(share.text);
+    setShareStatus(copied ? "分享链接和文案已复制" : share.url);
     if (copied && navigator.share) {
       try {
-        await navigator.share({ title: TITLE, text, url });
+        await navigator.share({ title: TITLE, text: share.text, url: share.url });
       } catch {
         // 用户取消或系统面板不可用，保留剪贴板结果
       }
