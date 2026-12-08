@@ -109,6 +109,11 @@ with sync_playwright() as p:
     check("文案含描述与链接", "/share/" in poster_clip and "答对" in poster_clip, poster_clip[:60])
     check("弹窗提示二维码位置", "二维码在图片底部" in page.inner_text("#share-dialog"))
     check("保存按钮跟随样式", "成绩卡片" in page.inner_text("#share-save"), page.inner_text("#share-save"))
+    tops = page.eval_on_selector_all(
+        ".share-actions .button, .share-actions a.button",
+        "els => [...new Set(els.filter(e => e.offsetParent).map(e => Math.round(e.getBoundingClientRect().top)))]",
+    )
+    check("分享操作在一行", len(tops) == 1, tops)
     page.click('.share-tab:has-text("长图海报")')
     page.wait_for_function("document.querySelector('#share-preview')?.naturalHeight === 1600", timeout=5000)
     again = page.eval_on_selector("#share-preview", "img => [img.naturalWidth, img.naturalHeight]")

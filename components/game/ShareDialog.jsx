@@ -80,7 +80,8 @@ export default function ShareDialog({
             href={active?.url || "#"}
             download={active?.filename || "黑话挑战成绩.png"}
           >
-            保存{active?.label || "分享图"}
+            <span className="save-full">保存{active?.label || "分享图"}</span>
+            <span className="save-short">保存图片</span>
           </a>
           {active?.canNative ? (
             <button id="share-native" type="button" className="button secondary" onClick={onNative}>
