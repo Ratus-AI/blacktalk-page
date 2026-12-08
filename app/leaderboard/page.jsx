@@ -33,7 +33,7 @@ export default async function LeaderboardPage({ searchParams }) {
 
   return (
     <div className="shell">
-      <StaticHeader note="成绩榜" />
+      <StaticHeader />
       <BoardTrack view="leaderboard" challengeId={challengeId} />
 
       <main className="board-page">

@@ -400,11 +400,7 @@ export default function GameApp({ edition = "desktop" }) {
   return (
     <div className="game-root" data-edition={mobile ? "mobile" : "desktop"}>
       <div className="shell">
-        <SiteHeader
-          note={mobile ? "手机试玩" : "试用期工作台"}
-          onHome={goHome}
-          onRules={openRules}
-        />
+        <SiteHeader onHome={goHome} onRules={openRules} />
         {notice ? (
           <div className="game-notice" role="status">
             <span>{notice}</span>

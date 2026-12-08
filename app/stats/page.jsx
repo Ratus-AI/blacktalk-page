@@ -22,7 +22,7 @@ export default function StatsPage() {
 
   return (
     <div className="shell">
-      <StaticHeader note="数据看板" />
+      <StaticHeader />
       <BoardTrack view="stats" />
 
       <main className="stats-page">
