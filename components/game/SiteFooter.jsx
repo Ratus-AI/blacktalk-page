@@ -9,7 +9,6 @@ export default function SiteFooter({ edition = "desktop" }) {
         <Link href="/stats">数据看板</Link>
         {edition === "mobile" ? <Link href="/">桌面版</Link> : <Link href="/mobile">手机版</Link>}
       </nav>
-      <p>复刻自「向量科技 · 互联网牛马黑话大挑战」 · Next.js + SQLite</p>
     </footer>
   );
 }
