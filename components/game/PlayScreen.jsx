@@ -155,6 +155,8 @@ export default function PlayScreen({ run, busy, onChoose, onAdvance, onSettle })
   const nextLabel = run.position === run.total - 1 ? "查看挑战结果" : "下一题";
 
   useEffect(() => {
+    // 上一题复盘在底部，翻到下一题如果不回顶，标题会被吸顶计数栏盖住
+    window.scrollTo({ top: 0, behavior: "auto" });
     headingRef.current?.focus({ preventScroll: true });
   }, [run.position, run.id]);
 

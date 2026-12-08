@@ -493,3 +493,30 @@
   color: #fff;
   box-shadow: 2px 2px 0 var(--ink);
 }
+
+/* 反馈 v1：入场输入与按钮同宽、手机吸顶栏不透明、标题滚动留白 */
+.welcome-content .name-input,
+.welcome-content .hero-actions .button.primary {
+  width: 100%;
+  max-width: none;
+}
+
+.welcome-content .hero-actions {
+  display: block;
+}
+
+.mission h1 {
+  scroll-margin-top: 5.5rem;
+}
+
+[data-edition="mobile"] .rail {
+  background: var(--canvas);
+  padding-bottom: 0.4rem;
+}
+
+@media (max-width: 700px) {
+  .rail {
+    background: var(--canvas);
+    padding-bottom: 0.4rem;
+  }
+}

@@ -37,7 +37,7 @@ export default function GameApp({ edition = "desktop" }) {
   const mobile = edition === "mobile";
 
   const [store, setStore] = useState(null);
-  const [nameInput, setNameInput] = useState("Lucy");
+  const [nameInput, setNameInput] = useState("");
   const [view, setView] = useState("intro");
   const [run, setRun] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -98,7 +98,8 @@ export default function GameApp({ edition = "desktop" }) {
 
   const handleNameChange = (value) => {
     setNameInput(value);
-    updateStore((previous) => ({ ...previous, name: normalizeName(value) }));
+    // 输入框保留用户原样（允许为空），真正开局时才做 normalizeName
+    updateStore((previous) => ({ ...previous, name: value.slice(0, 40) }));
   };
 
   const enterChallenge = useCallback(
@@ -329,7 +330,7 @@ export default function GameApp({ edition = "desktop" }) {
   }, [activeEntry, advance, busy, choose, rulesOpen, shareOpen, view]);
 
   const challengeList = useMemo(() => CHALLENGES, []);
-  const safeStore = store ?? { clientId: "", name: "Lucy", last: "", runs: {} };
+  const safeStore = store ?? { clientId: "", name: "", last: "", runs: {} };
   const showFeedback = Boolean(activeEntry);
 
   return (
@@ -393,7 +394,7 @@ export default function GameApp({ edition = "desktop" }) {
         <noscript>
           <p className="noscript">启用 JavaScript 后即可开始游戏。</p>
         </noscript>
-        <SiteFooter edition={edition} />
+        <SiteFooter />
       </div>
 
       <RulesDialog open={rulesOpen} mobile={mobile} onClose={() => setRulesOpen(false)} />
