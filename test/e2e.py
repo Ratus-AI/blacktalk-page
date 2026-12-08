@@ -78,7 +78,17 @@ with sync_playwright() as p:
     page.wait_for_selector("#share-dialog[open]")
     page.wait_for_function("document.querySelector('#share-preview')?.naturalWidth > 500", timeout=8000)
     size = page.eval_on_selector("#share-preview", "img => [img.naturalWidth, img.naturalHeight]")
-    check("海报 1080×1600", size == [1080, 1600], size)
+    check("长图海报 1080×1600", size == [1080, 1600], size)
+    page.click('.share-tab:has-text("成绩卡片")')
+    page.wait_for_function(
+        "document.querySelector('#share-preview')?.naturalWidth === 1080", timeout=5000
+    )
+    card = page.eval_on_selector("#share-preview", "img => [img.naturalWidth, img.naturalHeight]")
+    check("成绩卡片 1080×1080", card == [1080, 1080], card)
+    check("保存按钮跟随样式", "成绩卡片" in page.inner_text("#share-save"), page.inner_text("#share-save"))
+    page.click('.share-tab:has-text("长图海报")')
+    again = page.eval_on_selector("#share-preview", "img => [img.naturalWidth, img.naturalHeight]")
+    check("切回长图仍可用", again == [1080, 1600], again)
     page.click("#share-dialog form button")
     page.wait_for_selector("#share-dialog", state="hidden")
 

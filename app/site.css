@@ -468,3 +468,28 @@
 .top-gap {
   margin-top: 16px;
 }
+
+.share-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.share-tab {
+  min-height: 38px;
+  padding: 4px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 7px;
+  background: #fbfaff;
+  color: var(--ink);
+  font-size: 0.95rem;
+  font-weight: 720;
+}
+
+.share-tab[aria-selected="true"] {
+  border-color: var(--ink);
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 2px 2px 0 var(--ink);
+}

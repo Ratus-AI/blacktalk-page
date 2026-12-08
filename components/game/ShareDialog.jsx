@@ -2,8 +2,17 @@
 
 import { useEffect, useRef } from "react";
 
-export default function ShareDialog({ open, previewUrl, canNative, status, onNative, onClose }) {
+export default function ShareDialog({
+  open,
+  variants = [],
+  activeId,
+  onSelect,
+  status,
+  onNative,
+  onClose,
+}) {
   const dialogRef = useRef(null);
+  const active = variants.find((variant) => variant.id === activeId) ?? variants[0];
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -29,18 +38,43 @@ export default function ShareDialog({ open, previewUrl, canNative, status, onNat
     >
       <div className="dialog-content">
         <h2 id="share-title">分享你的挑战成绩</h2>
-        {previewUrl ? (
+        {variants.length > 1 ? (
+          <div className="share-tabs" role="tablist" aria-label="分享图样式">
+            {variants.map((variant) => (
+              <button
+                key={variant.id}
+                type="button"
+                role="tab"
+                aria-selected={variant.id === active?.id}
+                className="share-tab"
+                onClick={() => onSelect(variant.id)}
+              >
+                {variant.label}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        {active?.url ? (
           <img
             id="share-preview"
-            src={previewUrl}
-            alt="包含名字、成绩和能力雷达图的挑战分享图"
+            src={active.url}
+            alt={
+              active.id === "card"
+                ? "包含名字、答对题数、十题对错记录的成绩卡"
+                : "包含名字、成绩和能力雷达图的挑战分享图"
+            }
           />
         ) : null}
         <div className="share-actions">
-          <a id="share-save" className="button primary" href={previewUrl || "#"} download="黑话挑战成绩.png">
-            保存分享图
+          <a
+            id="share-save"
+            className="button primary"
+            href={active?.url || "#"}
+            download={active?.filename || "黑话挑战成绩.png"}
+          >
+            保存{active?.label || "分享图"}
           </a>
-          {canNative ? (
+          {active?.canNative ? (
             <button id="share-native" type="button" className="button secondary" onClick={onNative}>
               分享图片
             </button>

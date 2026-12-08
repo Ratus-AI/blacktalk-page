@@ -55,13 +55,15 @@ export default function GameApp({ edition = "desktop" }) {
     setNameInput(loaded.name);
   }, []);
 
-  // 生成过的新海报才会留下 Object URL，切换时释放旧的
+  // 只在换了一套分享图时释放旧 Object URL；切换样式不动 URL
   useEffect(() => {
-    const url = poster?.url;
+    const variants = poster?.variants;
+    if (!variants) return;
+    const urls = Object.values(variants).map((variant) => variant.url);
     return () => {
-      if (url) URL.revokeObjectURL(url);
+      for (const url of urls) URL.revokeObjectURL(url);
     };
-  }, [poster]);
+  }, [poster?.variants]);
 
   const activeEntry = view === "play" && run ? run.entries[run.position] : null;
   const clockActive = Boolean(view === "play" && run && !activeEntry && !rulesOpen && !shareOpen);
@@ -232,8 +234,8 @@ export default function GameApp({ edition = "desktop" }) {
     setPosterBusy(true);
     setShareStatus("正在生成分享图");
     try {
-      const { createPoster } = await import("@/lib/poster");
-      const blob = await createPoster({
+      const { createPoster, createScoreCard } = await import("@/lib/poster");
+      const base = {
         title: TITLE,
         name: run.playerName,
         difficulty: run.challenge.difficulty,
@@ -241,16 +243,36 @@ export default function GameApp({ edition = "desktop" }) {
         total: run.result.total,
         passed: run.result.passed,
         ratings: run.result.ratings,
-      });
-      const file = new File([blob], "黑话挑战成绩.png", { type: "image/png" });
-      setPoster({
-        url: URL.createObjectURL(blob),
-        file,
-        canNative: Boolean(navigator.canShare?.({ files: [file] })),
-      });
+      };
+      const [longBlob, cardBlob] = await Promise.all([
+        createPoster(base),
+        createScoreCard({
+          ...base,
+          entries: run.entries,
+          elapsedMs: run.result.elapsedMs,
+          rank: run.result.rank,
+        }),
+      ]);
+      const makeVariant = (id, label, blob, filename) => {
+        const file = new File([blob], filename, { type: "image/png" });
+        return {
+          id,
+          label,
+          url: URL.createObjectURL(blob),
+          filename,
+          canNative: Boolean(navigator.canShare?.({ files: [file] })),
+        };
+      };
+      const variants = Object.fromEntries(
+        [
+          makeVariant("long", "长图海报", longBlob, "黑话挑战长图.png"),
+          makeVariant("card", "成绩卡片", cardBlob, "黑话挑战成绩卡.png"),
+        ].map((variant) => [variant.id, variant])
+      );
+      setPoster({ variants, active: "long" });
       setShareStatus("可保存图片，或长按图片发送给朋友");
       setShareOpen(true);
-      track("share_open", run.challengeId, { correct: run.result.correct });
+      track("share_open", run.challengeId, { correct: run.result.correct, styles: 2 });
     } catch {
       setShareStatus("图片生成失败，请再试一次");
     } finally {
@@ -259,9 +281,12 @@ export default function GameApp({ edition = "desktop" }) {
   }, [run, track]);
 
   const sharePoster = async () => {
-    if (!poster?.file) return;
+    const variant = poster?.variants?.[poster.active];
+    if (!variant?.canNative) return;
     try {
-      await navigator.share({ title: TITLE, files: [poster.file] });
+      const blob = await fetch(variant.url).then((response) => response.blob());
+      const file = new File([blob], variant.filename, { type: "image/png" });
+      await navigator.share({ title: TITLE, files: [file] });
       setShareStatus("已打开系统分享");
     } catch (error) {
       if (error.name !== "AbortError") setShareStatus("可以保存图片后分享");
@@ -374,8 +399,9 @@ export default function GameApp({ edition = "desktop" }) {
       <RulesDialog open={rulesOpen} mobile={mobile} onClose={() => setRulesOpen(false)} />
       <ShareDialog
         open={shareOpen}
-        previewUrl={poster?.url}
-        canNative={Boolean(poster?.canNative)}
+        variants={poster ? Object.values(poster.variants) : []}
+        activeId={poster?.active}
+        onSelect={(id) => setPoster((previous) => (previous ? { ...previous, active: id } : previous))}
         status={shareStatus}
         onNative={sharePoster}
         onClose={() => setShareOpen(false)}
