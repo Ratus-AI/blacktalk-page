@@ -122,7 +122,7 @@ with sync_playwright() as p:
     page.wait_for_function("document.querySelector('#share-preview')?.naturalHeight === 1080", timeout=5000)
     card_again = page.eval_on_selector("#share-preview", "img => [img.naturalWidth, img.naturalHeight]")
     check("切回卡片仍可用", card_again == [1080, 1080], card_again)
-    page.click("#share-dialog form button")
+    page.click("#share-dialog .dialog-close")
     page.wait_for_selector("#share-dialog", state="hidden")
 
     print("\n【5】排行榜与数据页")

@@ -38,6 +38,9 @@ export default function ShareDialog({
       }}
     >
       <div className="dialog-content">
+        <button type="button" className="dialog-close" aria-label="关闭分享弹窗" onClick={onClose}>
+          ×
+        </button>
         <h2 id="share-title">分享你的挑战成绩</h2>
         {variants.length > 1 ? (
           <div className="share-tabs" role="tablist" aria-label="分享图样式">
@@ -88,11 +91,6 @@ export default function ShareDialog({
               分享图片
             </button>
           ) : null}
-          <form method="dialog">
-            <button type="submit" className="button secondary">
-              关闭
-            </button>
-          </form>
         </div>
         <p id="share-status" role="status">
           {status}
