@@ -23,6 +23,30 @@ import SiteFooter from "./SiteFooter";
 import SiteHeader from "./SiteHeader";
 
 const letters = ["A", "B", "C"];
+const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || "";
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // 非安全上下文/无剪贴板权限时退回 execCommand
+    try {
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      const ok = document.execCommand("copy");
+      area.remove();
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+}
 const TITLE = "互联网牛马黑话大挑战";
 
 function describeError(error) {
@@ -281,6 +305,23 @@ export default function GameApp({ edition = "desktop" }) {
     }
   }, [run, track]);
 
+  const shareLink = useCallback(async () => {
+    if (!run?.result) return;
+    const url = `${window.location.origin}${BASE_PATH}/share/${run.id}`;
+    const text = `${run.playerName} 的挑战成绩：${run.result.correct} / ${run.result.total}`;
+    // 先落剪贴板，保证桌面浏览器一定有反馈；移动端再尝试系统分享面板
+    const copied = await copyText(url);
+    setShareStatus(copied ? "分享链接已复制" : url);
+    if (copied && navigator.share) {
+      try {
+        await navigator.share({ title: TITLE, text, url });
+      } catch {
+        // 用户取消或系统面板不可用，保留剪贴板结果
+      }
+    }
+    track("share_link", run.challengeId, { correct: run.result.correct });
+  }, [run, track]);
+
   const sharePoster = async () => {
     const variant = poster?.variants?.[poster.active];
     if (!variant?.canNative) return;
@@ -370,6 +411,7 @@ export default function GameApp({ edition = "desktop" }) {
               posterBusy={posterBusy}
               onRestart={() => enterChallenge(run.challengeId, { restart: true })}
               onShare={openPoster}
+              onShareLink={shareLink}
               onChangeDifficulty={openChallenges}
             />
           ) : view === "bosses" ? (

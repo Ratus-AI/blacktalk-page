@@ -73,6 +73,23 @@ with sync_playwright() as p:
     check("复盘展开 10 条", page.locator(".recap-item").count() == 10)
     check("雷达图六轴", page.locator(".radar-axis").count() == 6)
 
+    print("\n【3b】链接分享页只放成绩与能力图")
+    run_id = page.evaluate(
+        "() => { const s = JSON.parse(localStorage.getItem('ratus-blacktalk-challenge:v2')); return s.runs[s.last].id; }"
+    )
+    share = ctx.new_page()
+    share.goto(f"{BASE}/share/{run_id}", wait_until="networkidle")
+    check("分享页有名字", share.inner_text(".share-name") == "端到端测试", share.inner_text(".share-name"))
+    check("分享页有 X / 10", "/ 10" in share.inner_text(".share-score"), share.inner_text(".share-score"))
+    check("分享页有六轴雷达", share.locator(".radar-axis").count() == 6)
+    check("分享页没有十题复盘", share.locator(".recap-item").count() == 0)
+    share.close()
+
+    page.click('[data-action="share-link"]')
+    page.wait_for_timeout(400)
+    link_status = page.inner_text("#copy-status").strip()
+    check("分享链接有复制反馈", link_status != "", link_status)
+
     print("\n【4】生成分享图")
     page.click('[data-action="poster"]')
     page.wait_for_selector("#share-dialog[open]")

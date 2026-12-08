@@ -520,3 +520,75 @@
     padding-bottom: 0.4rem;
   }
 }
+
+/* 链接分享页：只放成绩与能力雷达 */
+.share-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+}
+
+.share-sheet {
+  width: min(560px, 100%);
+  padding: clamp(22px, 5vw, 44px);
+  border: 2px solid var(--ink);
+  border-radius: 22px;
+  background: var(--paper);
+  box-shadow: 8px 9px 0 var(--ink);
+  text-align: center;
+}
+
+.share-kicker {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 720;
+  letter-spacing: 0.04em;
+}
+
+.share-name {
+  margin-top: 8px;
+  color: var(--ink);
+  font-size: clamp(1.55rem, 4.5vw, 2.15rem);
+  font-weight: 850;
+  overflow-wrap: anywhere;
+}
+
+.share-challenge {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.share-score {
+  margin-top: 10px;
+  color: var(--accent);
+  font: 900 clamp(4rem, 15vw, 6rem) / 1 var(--mono);
+}
+
+.share-score small {
+  color: var(--muted);
+  font-size: clamp(1.3rem, 4vw, 1.8rem);
+  font-weight: 700;
+}
+
+.share-sheet .stamp {
+  margin-top: 8px;
+}
+
+.share-sheet .stamp.passed {
+  border-color: #588366;
+  color: var(--good);
+  background: var(--good-bg);
+}
+
+.share-sheet .radar-plot {
+  width: min(100%, 21rem);
+  margin: 12px auto 0;
+}
+
+.share-note {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}

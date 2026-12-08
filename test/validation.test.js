@@ -27,7 +27,7 @@ test("埋点校验：非法 kind 整批拒收", () => {
   const good = validateEvents({ events: [{ kind: "run_start", clientId: "abc" }] });
   assert.equal(good.ok, true);
   assert.equal(good.value.length, 1);
-  for (const kind of ["rules_open", "board_view"]) {
+  for (const kind of ["rules_open", "board_view", "share_link"]) {
     assert.equal(validateEvents({ events: [{ kind }] }).ok, true, `${kind} 应为合法埋点`);
   }
 
