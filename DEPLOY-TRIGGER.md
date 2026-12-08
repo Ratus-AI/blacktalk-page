@@ -5,19 +5,23 @@ StorageClass、Service、TargetGroupBinding 和 Harbor 凭据。
 
 ## 触发方式
 
-1. 打开 [Dev checks and deployment](https://github.com/Ratus-AI/blacktalk-page/actions/workflows/deploy-dev.yml)
-2. 右上角 **Run workflow**
-3. Branch 选 **dev**
-4. 点 **Run workflow**
+**自动**：往 `dev` 分支 push 即发布，不用点按钮。
 
-命令行（需要 gh 登录且有 workflow 权限）：
+```bash
+git push origin dev
+```
+
+**手动重发**（同一个提交、或想指定分支）：
+
+1. 打开 [Dev checks and deployment](https://github.com/Ratus-AI/blacktalk-page/actions/workflows/deploy-dev.yml)
+2. 右上角 **Run workflow** → Branch 选 **dev** → 点 **Run workflow**
 
 ```bash
 gh workflow run deploy-dev.yml --ref dev --repo Ratus-AI/blacktalk-page
 gh run watch --repo Ratus-AI/blacktalk-page
 ```
 
-PR 和 push 到 `dev` 只触发检查。手动发布会在推送镜像前检查 EKS 前置资源。
+PR 只触发检查，不会发布。
 
 ## 发布后自检
 

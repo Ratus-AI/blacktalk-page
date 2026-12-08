@@ -37,8 +37,9 @@ jobs:
 
   deploy:
     name: 发布到 dev
-    # 只有手动触发且分支是 dev 才发布；PR 和 push 只跑检查。
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev'
+    # dev 分支任何推送都自动发布，也保留手动 Run workflow 作为兜底。
+    # PR 只跑 checks，不会碰集群。
+    if: github.ref == 'refs/heads/dev'
     needs: checks
     runs-on: ubuntu-latest
     environment: dev

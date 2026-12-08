@@ -150,12 +150,12 @@ BASE_URL=http://127.0.0.1:4000 pnpm test:e2e
 | 文件 | 作用 |
 |---|---|
 | `.github/workflows/ci.yml` | PR/push 跑单测 + 覆盖率、根路径/子路径构建、Docker 冒烟、Playwright E2E |
-| `.github/workflows/deploy-dev.yml` | PR/push 到 `dev` 只跑检查；**手动 Run workflow** 才发布到 dev EKS |
+| `.github/workflows/deploy-dev.yml` | push 到 `dev` 自动构建并发布到 dev EKS；也可手动 Run workflow |
 | `deploy/k8s/blacktalk.yaml` | PVC + ConfigMap + nginx sidecar + Deployment（单副本 Recreate） |
 | `deploy/k8s/service.yaml` | Service `blacktalk:80 → 8080` |
 | `scripts/render-deployment.py` | 发布时渲染镜像 tag、`/channel/blacktalk`、nginx ConfigMap 后缀 |
 
-发布入口：GitHub Actions → **Dev checks and deployment** → Run workflow → 选 `dev`。
+发布：往 `dev` 分支 push 即自动发布（也支持 GitHub Actions 手动 Run workflow）。
 镜像推到 `harbor.office.us.ratus.ai/ratus/blacktalk:<sha>-<run>-<attempt>`，
 公网路径 `https://app.ratus.ai/channel/blacktalk`。
 
