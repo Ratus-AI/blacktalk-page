@@ -58,43 +58,47 @@ export default function ShareDialog({
             ))}
           </div>
         ) : null}
-        <p className="share-hint">二维码在图片底部，扫码可打开分享页；生成时已复制描述和链接。</p>
-        {active?.url ? (
-          <img
-            id="share-preview"
-            src={active.url}
-            alt={
-              active.id === "card"
-                ? "包含名字、答对题数、十题对错记录的成绩卡"
-                : "包含名字、成绩和能力雷达图的挑战分享图"
-            }
-          />
-        ) : null}
-        {qrUrl ? (
-          <div className="share-scan">
-            <img src={qrUrl} alt="扫码打开分享页的二维码" />
-            <p>扫码打开分享页，查看成绩与能力雷达图</p>
-          </div>
-        ) : null}
-        <div className="share-actions">
-          <a
-            id="share-save"
-            className="button primary"
-            href={active?.url || "#"}
-            download={active?.filename || "黑话挑战成绩.png"}
-          >
-            <span className="save-full">保存{active?.label || "分享图"}</span>
-            <span className="save-short">保存图片</span>
-          </a>
-          {active?.canNative ? (
-            <button id="share-native" type="button" className="button secondary" onClick={onNative}>
-              分享图片
-            </button>
+        <p className="share-hint">二维码在图片底部，扫码可查看成绩。</p>
+        <div className="share-media">
+          {active?.url ? (
+            <img
+              id="share-preview"
+              src={active.url}
+              alt={
+                active.id === "card"
+                  ? "包含名字、答对题数、十题对错记录的成绩卡"
+                  : "包含名字、成绩和能力雷达图的挑战分享图"
+              }
+            />
+          ) : null}
+          {qrUrl ? (
+            <div className="share-scan">
+              <img src={qrUrl} alt="扫码打开分享页的二维码" />
+              <p>扫码查看成绩</p>
+            </div>
           ) : null}
         </div>
-        <p id="share-status" role="status">
-          {status}
-        </p>
+        <div className="share-footer">
+          <div className="share-actions">
+            <a
+              id="share-save"
+              className="button primary"
+              href={active?.url || "#"}
+              download={active?.filename || "黑话挑战成绩.png"}
+            >
+              <span className="save-full">保存{active?.label || "分享图"}</span>
+              <span className="save-short">保存图片</span>
+            </a>
+            {active?.canNative ? (
+              <button id="share-native" type="button" className="button secondary" onClick={onNative}>
+                分享图片
+              </button>
+            ) : null}
+          </div>
+          <p id="share-status" role="status">
+            {status}
+          </p>
+        </div>
       </div>
     </dialog>
   );

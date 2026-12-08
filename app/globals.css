@@ -672,9 +672,4 @@ dialog::backdrop { background: #27204888; }
 .name-input { width: min(100%, 22rem); margin-top: 6px; padding: 11px 12px; border: 1.5px solid var(--line); border-radius: 8px; background: #faf8ff; color: var(--ink); font: inherit; }
 .name-input:focus-visible, .button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .result-player { margin-top: 8px; color: var(--accent-dark); font-size: 1.1rem; font-weight: 800; overflow-wrap: anywhere; }
-#share-dialog { width: min(500px, calc(100% - 24px)); }
-#share-preview { display: block; width: 100%; height: auto; margin-top: 14px; border-radius: 10px; border: 1px solid var(--line); }
-.share-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 16px; }
-.share-actions a { display: inline-flex; align-items: center; text-decoration: none; cursor: pointer; }
-#share-status { margin-top: 10px; color: var(--muted); font-size: .875rem; }
 [hidden] { display: none !important; }

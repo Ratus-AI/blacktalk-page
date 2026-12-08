@@ -122,6 +122,48 @@ with sync_playwright() as p:
     page.wait_for_function("document.querySelector('#share-preview')?.naturalHeight === 1200", timeout=5000)
     card_again = page.eval_on_selector("#share-preview", "img => [img.naturalWidth, img.naturalHeight]")
     check("切回卡片仍可用", card_again == [1080, 1200], card_again)
+
+    print("\n【4b】手机分享弹窗一屏展示")
+    for width, height in [(390, 844), (360, 640), (320, 568), (667, 375), (568, 320)]:
+        page.set_viewport_size({"width": width, "height": height})
+        for label, image_height in [("成绩卡片", 1200), ("长图海报", 1600)]:
+            page.get_by_role("tab", name=label).click()
+            page.wait_for_function(
+                "(height) => document.querySelector('#share-preview')?.naturalHeight === height",
+                arg=image_height,
+            )
+            layout = page.eval_on_selector(
+                "#share-dialog",
+                """dialog => {
+                  const bounds = dialog.getBoundingClientRect();
+                  const viewport = window.visualViewport;
+                  const top = viewport?.offsetTop ?? 0;
+                  const bottom = top + (viewport?.height ?? window.innerHeight);
+                  const controls = [
+                    ".dialog-close", ".share-tabs", "#share-preview",
+                    ".share-scan img", "#share-save", "#share-status",
+                  ];
+                  if (dialog.querySelector("#share-native")) controls.push("#share-native");
+                  const clipped = controls.filter(selector => {
+                    const rect = dialog.querySelector(selector).getBoundingClientRect();
+                    return rect.height === 0 || rect.top < bounds.top || rect.bottom > bounds.bottom
+                      || rect.left < bounds.left || rect.right > bounds.right;
+                  });
+                  return {
+                    onScreen: bounds.top >= top && bounds.bottom <= bottom,
+                    overflow: dialog.scrollHeight - dialog.clientHeight,
+                    previewHeight: Math.round(dialog.querySelector("#share-preview").getBoundingClientRect().height),
+                    clipped,
+                  };
+                }""",
+            )
+            check(
+                f"{width}×{height} {label}一屏可见",
+                layout["onScreen"] and layout["overflow"] <= 1
+                and layout["previewHeight"] >= 100 and not layout["clipped"],
+                layout,
+            )
+    page.set_viewport_size({"width": 1280, "height": 900})
     page.click("#share-dialog .dialog-close")
     page.wait_for_selector("#share-dialog", state="hidden")
 

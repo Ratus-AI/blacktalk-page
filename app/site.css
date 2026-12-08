@@ -473,7 +473,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 12px;
 }
 
 .share-tab {
@@ -668,10 +667,8 @@
 }
 
 .share-hint {
-  margin-top: 10px;
   color: var(--muted);
   font-size: 0.85rem;
-  line-height: 1.5;
 }
 
 .share-cta {
@@ -709,34 +706,109 @@
   }
 }
 
-/* 分享弹窗里给移动端一块能直接扫的二维码 */
-.share-scan {
-  display: none;
+#share-dialog {
+  --share-top: max(12px, env(safe-area-inset-top, 0px));
+  --share-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  --share-left: max(12px, env(safe-area-inset-left, 0px));
+  --share-right: max(12px, env(safe-area-inset-right, 0px));
+  --share-viewport: 100vh;
+  --share-height: calc(var(--share-viewport) - var(--share-top) - var(--share-bottom));
+  --share-border: 2px;
+  --share-gap: 10px;
+  position: fixed;
+  inset: var(--share-top) var(--share-right) var(--share-bottom) var(--share-left);
+  width: min(500px, calc(100% - var(--share-left) - var(--share-right)));
+  height: fit-content;
+  max-height: var(--share-height);
+  margin: auto;
+  border-width: var(--share-border);
+  overscroll-behavior: contain;
 }
 
-@media (max-width: 700px) {
-  .share-scan {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-top: 10px;
-    padding: 8px;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    background: #faf8ff;
+@supports (height: 100dvh) {
+  #share-dialog {
+    --share-viewport: 100dvh;
   }
+}
 
-  .share-scan img {
-    width: 104px;
-    height: 104px;
-    image-rendering: pixelated;
-  }
+#share-dialog .dialog-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--share-gap);
+  max-height: calc(var(--share-height) - 2 * var(--share-border));
+}
 
-  .share-scan p {
-    color: var(--muted);
-    font-size: 0.9rem;
-    line-height: 1.5;
-  }
+#share-title {
+  padding-right: 34px;
+}
+
+/* 预览区使用剩余高度，标题、二维码和操作按钮保持可见。 */
+#share-dialog .dialog-content > :not(.share-media) {
+  flex: none;
+}
+
+.share-media,
+.share-footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--share-gap);
+}
+
+.share-media,
+#share-preview {
+  min-height: 0;
+}
+
+#share-preview {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  object-fit: contain;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f7f4ff;
+}
+
+.share-scan {
+  display: none;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #faf8ff;
+}
+
+.share-scan img {
+  flex: none;
+  width: 104px;
+  height: 104px;
+  image-rendering: pixelated;
+}
+
+.share-scan p,
+#share-status {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+#share-status {
+  overflow-wrap: anywhere;
+}
+
+.share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.share-actions a {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  cursor: pointer;
 }
 
 .save-short {
@@ -744,6 +816,18 @@
 }
 
 @media (max-width: 700px) {
+  #share-dialog {
+    --share-gap: 8px;
+  }
+
+  #share-dialog .dialog-content {
+    padding: 16px;
+  }
+
+  .share-scan {
+    display: flex;
+  }
+
   .share-actions {
     flex-wrap: nowrap;
     justify-content: flex-start;
@@ -770,15 +854,47 @@
   }
 }
 
+@media (orientation: landscape) and (max-height: 500px) {
+  #share-dialog {
+    --share-gap: 8px;
+  }
+
+  #share-dialog .dialog-content {
+    padding: 12px 16px;
+  }
+
+  .share-hint {
+    display: none;
+  }
+
+  .share-media,
+  .share-footer {
+    flex-direction: row;
+  }
+
+  .share-footer {
+    align-items: center;
+  }
+
+  .share-actions {
+    flex: none;
+  }
+
+  .share-scan {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    padding: 6px;
+  }
+
+  .share-scan img {
+    width: 88px;
+    height: 88px;
+  }
+}
+
 /* 分享弹窗右上角关闭 */
-#share-dialog {
-  position: relative;
-}
-
-#share-dialog .dialog-content h2 {
-  padding-right: 34px;
-}
-
 .dialog-close {
   position: absolute;
   top: 12px;
