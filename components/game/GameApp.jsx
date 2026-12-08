@@ -311,7 +311,7 @@ export default function GameApp({ edition = "desktop" }) {
           makeVariant("card", "成绩卡片", cardBlob, "黑话挑战成绩卡.png"),
         ].map((variant) => [variant.id, variant])
       );
-      setPoster({ variants, active: "long" });
+      setPoster({ variants, active: "card" });
       const copied = await copyText(share.text);
       setShareStatus(
         copied ? "分享图已生成，文案和链接已复制，可一起粘贴" : "分享图已生成，可保存图片"

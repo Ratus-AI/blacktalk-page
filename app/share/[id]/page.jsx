@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { RadarPlot } from "@/components/game/RadarPlot";
 import { getDb } from "@/lib/api-helpers";
@@ -63,6 +64,12 @@ export default async function SharePage({ params }) {
 
         <RadarPlot ratings={result.ratings} />
         <p className="share-note">六项分数来自本轮挑战</p>
+
+        <div className="share-cta">
+          <Link className="button primary" href="/">
+            我也去试试
+          </Link>
+        </div>
       </article>
     </main>
   );

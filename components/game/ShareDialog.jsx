@@ -54,6 +54,7 @@ export default function ShareDialog({
             ))}
           </div>
         ) : null}
+        <p className="share-hint">二维码在图片底部，扫码可打开分享页；生成时已复制描述和链接。</p>
         {active?.url ? (
           <img
             id="share-preview"

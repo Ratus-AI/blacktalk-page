@@ -666,3 +666,20 @@
   color: var(--muted);
   font-size: 0.85rem;
 }
+
+.share-hint {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.share-cta {
+  margin-top: 16px;
+}
+
+.share-cta .button {
+  width: 100%;
+  min-height: 50px;
+  text-decoration: none;
+}
