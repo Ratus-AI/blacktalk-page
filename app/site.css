@@ -683,3 +683,58 @@
   min-height: 50px;
   text-decoration: none;
 }
+
+/* 移动端结果页：四个动作改 2×2，避免挤成窄条 */
+@media (max-width: 700px) {
+  .ending-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .ending-actions .button,
+  [data-edition="mobile"] .ending-actions .button {
+    flex: none;
+    width: 100%;
+    min-height: 48px;
+    padding: 8px 10px;
+  }
+
+  .ending-actions .copy-status {
+    grid-column: 1 / -1;
+  }
+
+  .ending-actions .copy-status:empty {
+    display: none;
+  }
+}
+
+/* 分享弹窗里给移动端一块能直接扫的二维码 */
+.share-scan {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  .share-scan {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+    padding: 8px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #faf8ff;
+  }
+
+  .share-scan img {
+    width: 104px;
+    height: 104px;
+    image-rendering: pixelated;
+  }
+
+  .share-scan p {
+    color: var(--muted);
+    font-size: 0.9rem;
+    line-height: 1.5;
+  }
+}

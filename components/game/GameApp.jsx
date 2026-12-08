@@ -285,14 +285,14 @@ export default function GameApp({ edition = "desktop" }) {
         ratings: run.result.ratings,
       };
       const [longBlob, cardBlob] = await Promise.all([
-        createPoster({ ...base, shareUrl: share.url, qr }),
+        createPoster({ ...base, shareUrl: share.url, qr: qr.image }),
         createScoreCard({
           ...base,
           entries: run.entries,
           elapsedMs: run.result.elapsedMs,
           rank: run.result.rank,
           shareUrl: share.url,
-          qr,
+          qr: qr.image,
         }),
       ]);
       const makeVariant = (id, label, blob, filename) => {
@@ -311,7 +311,7 @@ export default function GameApp({ edition = "desktop" }) {
           makeVariant("card", "成绩卡片", cardBlob, "黑话挑战成绩卡.png"),
         ].map((variant) => [variant.id, variant])
       );
-      setPoster({ variants, active: "card" });
+      setPoster({ variants, active: "card", qrUrl: qr.dataUrl });
       const copied = await copyText(share.text);
       setShareStatus(
         copied ? "分享图已生成，文案和链接已复制，可一起粘贴" : "分享图已生成，可保存图片"
@@ -463,6 +463,7 @@ export default function GameApp({ edition = "desktop" }) {
         open={shareOpen}
         variants={poster ? Object.values(poster.variants) : []}
         activeId={poster?.active}
+        qrUrl={poster?.qrUrl}
         onSelect={(id) => setPoster((previous) => (previous ? { ...previous, active: id } : previous))}
         status={shareStatus}
         onNative={sharePoster}

@@ -6,6 +6,7 @@ export default function ShareDialog({
   open,
   variants = [],
   activeId,
+  qrUrl,
   onSelect,
   status,
   onNative,
@@ -65,6 +66,12 @@ export default function ShareDialog({
                 : "包含名字、成绩和能力雷达图的挑战分享图"
             }
           />
+        ) : null}
+        {qrUrl ? (
+          <div className="share-scan">
+            <img src={qrUrl} alt="扫码打开分享页的二维码" />
+            <p>扫码打开分享页，查看成绩与能力雷达图</p>
+          </div>
         ) : null}
         <div className="share-actions">
           <a
