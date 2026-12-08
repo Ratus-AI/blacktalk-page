@@ -572,14 +572,88 @@
   font-weight: 700;
 }
 
-.share-sheet .stamp {
-  margin-top: 8px;
+.share-stamp {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 10px;
+  padding: 7px 16px;
+  border: 2px dashed #765cc3;
+  border-radius: 999px;
+  background: #f3edff;
+  color: #573ab1;
+  font-size: 1.05rem;
+  font-weight: 850;
+  letter-spacing: 0.02em;
+  box-shadow: 3px 3px 0 var(--ink);
 }
 
-.share-sheet .stamp.passed {
-  border-color: #588366;
+.share-stamp.passed {
+  border-style: solid;
+  border-color: var(--good);
+  background: linear-gradient(135deg, #effff6 0%, #c9f0da 55%, #a9e6c3 100%);
   color: var(--good);
-  background: var(--good-bg);
+  box-shadow:
+    0 0 0 4px #e1f7eb,
+    3px 3px 0 var(--ink);
+  animation: share-stamp-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
+}
+
+.share-check {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--good);
+  color: #fff;
+  font: 900 0.85rem/1 var(--mono);
+}
+
+.share-spark {
+  color: #c99b1a;
+  font-size: 1rem;
+  transform: translateY(-2px);
+}
+
+.share-stamp.passed::before,
+.share-stamp.passed::after {
+  position: absolute;
+  color: #d9a21b;
+  font-size: 0.9rem;
+  content: "✦";
+}
+
+.share-stamp.passed::before {
+  top: -13px;
+  left: -13px;
+  rotate: -12deg;
+}
+
+.share-stamp.passed::after {
+  right: -12px;
+  bottom: -12px;
+  color: var(--accent);
+  font-size: 0.75rem;
+  rotate: 10deg;
+}
+
+@keyframes share-stamp-in {
+  from {
+    opacity: 0;
+    transform: scale(0.88) rotate(-3deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .share-stamp.passed {
+    animation: none;
+  }
 }
 
 .share-sheet .radar-plot {

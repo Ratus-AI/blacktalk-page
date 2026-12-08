@@ -45,8 +45,20 @@ export default async function SharePage({ params }) {
           {result.correct}
           <small> / {result.total}</small>
         </p>
-        <span className={`stamp${result.passed ? " passed" : ""}`}>
-          {result.passed ? "转正通过" : "继续挑战"}
+        <span className={`share-stamp${result.passed ? " passed" : ""}`}>
+          {result.passed ? (
+            <>
+              <span className="share-check" aria-hidden="true">
+                ✓
+              </span>
+              转正通过
+              <span className="share-spark" aria-hidden="true">
+                ✦
+              </span>
+            </>
+          ) : (
+            "继续挑战"
+          )}
         </span>
 
         <RadarPlot ratings={result.ratings} />
