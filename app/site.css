@@ -801,6 +801,7 @@
 .share-actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 9px;
 }
 
@@ -830,7 +831,6 @@
 
   .share-actions {
     flex-wrap: nowrap;
-    justify-content: flex-start;
     gap: 8px;
   }
 
@@ -867,17 +867,24 @@
     display: none;
   }
 
-  .share-media,
-  .share-footer {
+  .share-media {
     flex-direction: row;
   }
 
   .share-footer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
   }
 
   .share-actions {
-    flex: none;
+    grid-column: 2;
+  }
+
+  #share-status {
+    grid-column: 3;
+    font-size: 0.8rem;
+    line-height: 1.2;
   }
 
   .share-scan {

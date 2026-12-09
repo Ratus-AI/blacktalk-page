@@ -98,6 +98,7 @@ with sync_playwright() as p:
     check("剪贴板含分享页链接", "/share/" in clip, clip[:60])
 
     print("\n【4】生成分享图")
+    page.evaluate("() => Object.defineProperty(navigator, 'canShare', { value: () => true })")
     page.click('[data-action="poster"]')
     page.wait_for_selector("#share-dialog[open]")
     page.wait_for_function("document.querySelector('#share-preview')?.naturalWidth === 1080", timeout=8000)
@@ -113,7 +114,7 @@ with sync_playwright() as p:
         ".share-actions .button, .share-actions a.button",
         "els => [...new Set(els.filter(e => e.offsetParent).map(e => Math.round(e.getBoundingClientRect().top)))]",
     )
-    check("分享操作在一行", len(tops) == 1, tops)
+    check("两个分享按钮在一行", page.locator("#share-native").count() == 1 and len(tops) == 1, tops)
     page.click('.share-tab:has-text("长图海报")')
     page.wait_for_function("document.querySelector('#share-preview')?.naturalHeight === 1600", timeout=5000)
     again = page.eval_on_selector("#share-preview", "img => [img.naturalWidth, img.naturalHeight]")
@@ -149,18 +150,23 @@ with sync_playwright() as p:
                     return rect.height === 0 || rect.top < bounds.top || rect.bottom > bounds.bottom
                       || rect.left < bounds.left || rect.right > bounds.right;
                   });
+                  const buttons = [...dialog.querySelectorAll(".share-actions .button")]
+                    .map(button => button.getBoundingClientRect());
+                  const actionsLeft = Math.min(...buttons.map(rect => rect.left));
+                  const actionsRight = Math.max(...buttons.map(rect => rect.right));
                   return {
                     onScreen: bounds.top >= top && bounds.bottom <= bottom,
                     overflow: dialog.scrollHeight - dialog.clientHeight,
                     previewHeight: Math.round(dialog.querySelector("#share-preview").getBoundingClientRect().height),
+                    actionsCentered: Math.abs(actionsLeft + actionsRight - bounds.left - bounds.right) <= 2,
                     clipped,
                   };
                 }""",
             )
             check(
-                f"{width}×{height} {label}一屏可见",
+                f"{width}×{height} {label}一屏可见且按钮居中",
                 layout["onScreen"] and layout["overflow"] <= 1
-                and layout["previewHeight"] >= 100 and not layout["clipped"],
+                and layout["previewHeight"] >= 100 and layout["actionsCentered"] and not layout["clipped"],
                 layout,
             )
     page.set_viewport_size({"width": 1280, "height": 900})
