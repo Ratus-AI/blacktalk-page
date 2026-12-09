@@ -21,6 +21,9 @@ export default function Intro({ edition, name, saves, onNameChange, onStart, onR
         <h1 id="start-title" tabIndex={-1} ref={headingRef}>
           互联网牛马<span>黑话大挑战</span>
         </h1>
+        <p className="welcome-credit">
+          本模拟器由小红书 <span>781244557</span> 开发，后续还有更多行业、新玩法持续更新ing
+        </p>
         <p className="welcome-deck">读懂上司的十条指令，判断下一步该先做什么。每次挑战，随机抽题。</p>
         <label className="name-label" htmlFor="player-name">
           你的名字

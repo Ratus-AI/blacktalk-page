@@ -176,10 +176,10 @@ export default function ResultsScreen({
           >
             换个难度
           </button>
-          <span id="copy-status" className="copy-status" role="status">
-            {shareStatus}
-          </span>
         </div>
+        <p id="copy-status" className="copy-status" role="status">
+          {shareStatus}
+        </p>
       </div>
       <Recap entries={run.entries} />
       <Glossary entries={run.entries} />

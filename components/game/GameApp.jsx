@@ -273,8 +273,8 @@ export default function GameApp({ edition = "desktop" }) {
     setShareStatus("正在生成分享图");
     try {
       const share = sharePayload(run);
-      const { createPoster, createScoreCard, createShareQr } = await import("@/lib/poster");
-      const qr = await createShareQr(share.url);
+      const { createPoster, createScoreCard, createShareQr, loadGroupQr } = await import("@/lib/poster");
+      const [qr, groupQr] = await Promise.all([createShareQr(share.url), loadGroupQr()]);
       const base = {
         title: TITLE,
         name: run.playerName,
@@ -283,16 +283,17 @@ export default function GameApp({ edition = "desktop" }) {
         total: run.result.total,
         passed: run.result.passed,
         ratings: run.result.ratings,
+        shareUrl: share.url,
+        qr: qr.image,
+        groupQr,
       };
       const [longBlob, cardBlob] = await Promise.all([
-        createPoster({ ...base, shareUrl: share.url, qr: qr.image }),
+        createPoster(base),
         createScoreCard({
           ...base,
           entries: run.entries,
           elapsedMs: run.result.elapsedMs,
           rank: run.result.rank,
-          shareUrl: share.url,
-          qr: qr.image,
         }),
       ]);
       const makeVariant = (id, label, blob, filename) => {
@@ -311,7 +312,16 @@ export default function GameApp({ edition = "desktop" }) {
           makeVariant("card", "成绩卡片", cardBlob, "黑话挑战成绩卡.png"),
         ].map((variant) => [variant.id, variant])
       );
-      setPoster({ variants, active: "card", qrUrl: qr.dataUrl });
+      const groupInvite = groupQr ? {
+        url: groupQr.image.src,
+        caption: `${groupQr.caption[0]}，${groupQr.caption.slice(1).join("")}`,
+      } : null;
+      setPoster({
+        variants,
+        active: "card",
+        qrUrl: qr.dataUrl,
+        groupInvite,
+      });
       const copied = await copyText(share.text);
       setShareStatus(
         copied ? "分享图已生成，文案和链接已复制，可一起粘贴" : "分享图已生成，可保存图片"
@@ -464,6 +474,7 @@ export default function GameApp({ edition = "desktop" }) {
         variants={poster ? Object.values(poster.variants) : []}
         activeId={poster?.active}
         qrUrl={poster?.qrUrl}
+        groupInvite={poster?.groupInvite}
         onSelect={(id) => setPoster((previous) => (previous ? { ...previous, active: id } : previous))}
         status={shareStatus}
         onNative={sharePoster}

@@ -139,7 +139,6 @@
 
 [data-edition="mobile"] .ending-card { padding: 1.05rem .85rem; }
 [data-edition="mobile"] .ending-metrics > div { padding: .4rem .3rem; }
-[data-edition="mobile"] .ending-actions .button { flex: 1; }
 [data-edition="mobile"] .recap-item { grid-template-columns: auto minmax(0, 1fr); }
 [data-edition="mobile"] .recap-deltas { grid-column: 2; display: flex; }
 [data-edition="mobile"] .radar-content,

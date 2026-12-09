@@ -148,6 +148,16 @@ ol, ul { margin: 0; padding: 0; }
   letter-spacing: -.065em;
 }
 .welcome h1 span { display: block; color: var(--accent); }
+.welcome-credit {
+  margin-bottom: 10px;
+  color: var(--muted);
+  font-size: .875rem;
+  line-height: 1.55;
+}
+.welcome-credit span {
+  color: #1d4ed8;
+  font-weight: 700;
+}
 .welcome-deck {
   max-width: 25em;
   color: var(--muted);

@@ -7,6 +7,7 @@ export default function ShareDialog({
   variants = [],
   activeId,
   qrUrl,
+  groupInvite,
   onSelect,
   status,
   onNative,
@@ -58,23 +59,34 @@ export default function ShareDialog({
             ))}
           </div>
         ) : null}
-        <p className="share-hint">二维码在图片底部，扫码可查看成绩。</p>
+        <p className="share-hint">
+          二维码在图片底部，{groupInvite ? "群码请用小红书扫描。" : "扫码可查看成绩。"}
+        </p>
         <div className="share-media">
           {active?.url ? (
             <img
               id="share-preview"
               src={active.url}
               alt={
-                active.id === "card"
+                (active.id === "card"
                   ? "包含名字、答对题数、十题对错记录的成绩卡"
-                  : "包含名字、成绩和能力雷达图的挑战分享图"
+                  : "包含名字、成绩和能力雷达图的挑战分享图") +
+                (groupInvite ? "，内含成绩和小红书群二维码" : "")
               }
             />
           ) : null}
           {qrUrl ? (
             <div className="share-scan">
-              <img src={qrUrl} alt="扫码打开分享页的二维码" />
-              <p>扫码查看成绩</p>
+              <figure>
+                <img src={qrUrl} alt="成绩分享二维码" />
+                <figcaption>扫码查看成绩</figcaption>
+              </figure>
+              {groupInvite ? (
+                <figure>
+                  <img src={groupInvite.url} alt="小红书群二维码" />
+                  <figcaption>{groupInvite.caption}</figcaption>
+                </figure>
+              ) : null}
             </div>
           ) : null}
         </div>

@@ -88,7 +88,8 @@ with sync_playwright() as p:
     check("分享页有六轴雷达", share.locator(".radar-axis").count() == 6)
     check("分享页没有十题复盘", share.locator(".recap-item").count() == 0)
     check("分享页有我也去试试", share.locator(".share-cta a", has_text="我也去试试").count() == 1)
-    check("CTA 指向首页", share.get_attribute(".share-cta a", "href").endswith("/"))
+    home_url = share.eval_on_selector(".share-cta a", "link => link.href")
+    check("CTA 指向首页", home_url.rstrip("/") == BASE, home_url)
     share.close()
 
     page.click('[data-action="share-link"]')
@@ -110,6 +111,11 @@ with sync_playwright() as p:
     poster_clip = page.evaluate("navigator.clipboard.readText()")
     check("文案含描述与链接", "/share/" in poster_clip and "答对" in poster_clip, poster_clip[:60])
     check("弹窗提示二维码位置", "二维码在图片底部" in page.inner_text("#share-dialog"))
+    check(
+        "弹窗已加载小红书群二维码和文案",
+        page.get_by_alt_text("小红书群二维码", exact=True).evaluate("img => img.naturalWidth") > 0
+        and page.locator(".share-scan").get_by_text("用小红书扫码入群，及时获得更多行业版本", exact=True).count() == 1,
+    )
     check("保存按钮跟随样式", "成绩卡片" in page.inner_text("#share-save"), page.inner_text("#share-save"))
     tops = page.eval_on_selector_all(
         ".share-actions .button, .share-actions a.button",
@@ -143,7 +149,8 @@ with sync_playwright() as p:
                   const bottom = top + (viewport?.height ?? window.innerHeight);
                   const controls = [
                     ".dialog-close", ".share-tabs", "#share-preview",
-                    ".share-scan img", "#share-save", "#share-status",
+                    ".share-scan figure:first-child", ".share-scan figure:last-child",
+                    "#share-save", "#share-status",
                   ];
                   if (dialog.querySelector("#share-native")) controls.push("#share-native");
                   const clipped = controls.filter(selector => {
@@ -195,10 +202,35 @@ with sync_playwright() as p:
 
     print("\n【6】手机版")
     mobile = ctx.new_page()
-    mobile.set_viewport_size({"width": 390, "height": 844})
+    mobile.set_viewport_size({"width": 1100, "height": 900})
     mobile.goto(f"{BASE}/mobile", wait_until="networkidle")
     check("手机版标记", mobile.eval_on_selector(".game-root", "el => el.dataset.edition") == "mobile")
     check("手机版隐藏数据看板入口", mobile.get_by_role("link", name="数据看板").count() == 0)
+    mobile.click('[data-action="resume"]')
+    mobile.wait_for_selector("#ending-title")
+    mobile.evaluate("() => Object.defineProperty(navigator, 'share', { value: undefined })")
+    mobile.click('[data-action="share-link"]')
+    mobile.wait_for_function("document.querySelector('#copy-status')?.textContent.includes('已复制')")
+    for width in (1100, 390):
+        mobile.set_viewport_size({"width": width, "height": 844})
+        layout = mobile.eval_on_selector(
+            ".ending-actions",
+            """actions => {
+              const statusY = document.querySelector('#copy-status').getBoundingClientRect().top;
+              const buttons = [...actions.querySelectorAll('button')];
+              const rows = new Set(buttons.map(button => Math.round(button.getBoundingClientRect().top)));
+              const oneLine = buttons.every(button => {
+                const label = document.createRange();
+                label.selectNodeContents(button);
+                return label.getClientRects().length === 1;
+              });
+              return { rows: rows.size, oneLine, statusBelow: statusY >= actions.getBoundingClientRect().bottom };
+            }""",
+        )
+        check(f"{width}px 复制反馈在两排按钮下方且按钮文字横排", layout == {
+            "rows": 2, "oneLine": True, "statusBelow": True,
+        }, layout)
+    mobile.goto(f"{BASE}/mobile", wait_until="networkidle")
     mobile.click('[data-action="bosses"]')
     mobile.click(".challenge-card.hard")
     mobile.wait_for_selector("#mission-title")
