@@ -5,6 +5,7 @@ import {
   appendAnswer,
   advanceRun,
   createRun,
+  eventStats,
   finishRun,
   getRun,
   leaderboard,
@@ -181,4 +182,37 @@ test("埋点写入与按 kind 查询", () => {
   assert.equal(only.length, 1);
   assert.equal(only[0].payload.constructor, Object);
   assert.equal(getRun(db, "missing"), undefined);
+});
+
+test("埋点看板按 UTC+8 切日、浏览器去重并区分浏览页面", () => {
+  const db = openDatabase(":memory:");
+  const asOf = new Date("2026-12-09T16:00:00.000Z");
+  const empty = eventStats(db, 7, asOf);
+  assert.equal(empty.total, 0);
+  assert.equal(empty.activeBrowsers, 0);
+  assert.equal(empty.daily.length, 7);
+  assert.ok(empty.daily.every(({ count }) => count === 0));
+
+  addEvents(db, [
+    { at: "2026-12-03T15:59:59.999Z", kind: "run_start", clientId: "older-browser" },
+    { at: "2026-12-03T16:00:00.000Z", kind: "run_start", clientId: "browser-a" },
+    { at: "2026-12-09T15:59:59.999Z", kind: "answer", clientId: "browser-a" },
+    { at: "2026-12-09T16:00:00.000Z", kind: "board_view", clientId: "browser-b", payload: { view: "leaderboard" } },
+    { at: "2026-12-09T16:00:00.000Z", kind: "board_view", payload: { view: "stats" } },
+    { at: "2026-12-09T16:00:00.001Z", kind: "share_link", clientId: "future-browser" },
+  ]);
+  db.prepare("INSERT INTO events (at, kind, payload) VALUES (?, 'board_view', '{')").run(asOf.toISOString());
+
+  const week = eventStats(db, 7, asOf);
+  assert.equal(week.total, 5);
+  assert.equal(week.activeBrowsers, 2);
+  assert.deepEqual(week.daily[0], { date: "2026-12-04", count: 1 });
+  assert.deepEqual(week.daily.slice(-2), [{ date: "2026-12-09", count: 1 }, { date: "2026-12-10", count: 3 }]);
+  assert.deepEqual(Object.fromEntries(week.byKind), { run_start: 1, answer: 1, board_view: 3 });
+  assert.deepEqual(week.boardViews, { leaderboard: 1, stats: 1 });
+
+  const month = eventStats(db, 30, asOf);
+  assert.equal(month.daily.length, 30);
+  assert.equal(month.total, week.total + 1);
+  assert.equal(month.activeBrowsers, week.activeBrowsers + 1);
 });

@@ -1,9 +1,10 @@
 import { getDb } from "@/lib/api-helpers";
-import { stats } from "@/lib/db";
+import { eventStats, stats } from "@/lib/db";
 import { AXES } from "@/lib/game/constants";
 import { CHALLENGES } from "@/lib/game/challenges";
 import { formatDuration } from "@/lib/game/text";
 import BoardTrack from "@/components/game/BoardTrack";
+import EventOverview from "@/components/game/EventOverview";
 import SiteFooter from "@/components/game/SiteFooter";
 import StaticHeader from "@/components/game/StaticHeader";
 
@@ -11,13 +12,17 @@ export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "数据看板 · 互联网牛马黑话大挑战",
-  description: "各档通过率、最常答错的题与六项能力均值。",
+  description: "每日行为埋点、各档通过率、最常答错的题与六项能力均值。",
 };
 
 const LEVEL_LABELS = { friendly: "简", normal: "中", hard: "难" };
 
-export default function StatsPage() {
-  const summary = stats(getDb());
+export default async function StatsPage({ searchParams }) {
+  const params = await searchParams;
+  const days = params?.days === "30" ? 30 : 7;
+  const db = getDb();
+  const summary = stats(db);
+  const report = eventStats(db, days);
   const byChallenge = new Map(summary.byChallenge.map((row) => [row.challengeId, row]));
 
   return (
@@ -28,10 +33,7 @@ export default function StatsPage() {
       <main className="stats-page">
         <section className="stats-block full">
           <h1>黑话挑战数据看板</h1>
-          <p className="deck">
-            服务端按 deck + answers 复算所有数字，和榜单口径一致。样本：最近 {summary.sampleSize}{" "}
-            轮完成对局。
-          </p>
+          <p className="deck">累计对局</p>
           <dl className="summary-metrics">
             <div>
               <dt>开局</dt>
@@ -54,6 +56,8 @@ export default function StatsPage() {
             </div>
           </dl>
         </section>
+
+        <EventOverview days={days} report={report} />
 
         <section className="stats-block">
           <h2>三档难度</h2>
@@ -89,7 +93,7 @@ export default function StatsPage() {
 
         <section className="stats-block">
           <h2>最常答错的题</h2>
-          <p className="deck">至少 3 次作答才入榜，按错误率排序。</p>
+          <p className="deck">最近 {summary.sampleSize} 轮完成对局，单题至少 3 次作答才入榜。</p>
           {summary.hardest.length ? (
             <ol className="hard-list">
               {summary.hardest.map((item) => (
@@ -113,7 +117,7 @@ export default function StatsPage() {
 
         <section className="stats-block">
           <h2>六项能力均值</h2>
-          <p className="deck">只统计完成对局；条越长，这一项越稳。</p>
+          <p className="deck">最近 {summary.sampleSize} 轮完成对局。</p>
           <dl className="axis-rows">
             {AXES.map((axis) => {
               const row = summary.axes.find((item) => item.id === axis.id);
